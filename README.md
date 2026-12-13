@@ -57,3 +57,8 @@ Le dépôt évolue. Les fonctionnalités effectivement disponibles, les tests ex
 Projet de digitalisation des services développé pour répondre à un besoin de suivi et de pilotage pédagogique à l’EMSP.
 
 **Dépôt :** [abdoulrhamaneivo-ctrl/PedoProject](https://github.com/abdoulrhamaneivo-ctrl/PedoProject)
+
+
+## Architecture et démonstration
+
+- [Vue d’architecture et guide de démonstration](docs/ARCHITECTURE_OVERVIEW.md)
