@@ -17,7 +17,7 @@ L’URL reçue correspond à **AWS us-east-2 (Ohio)**. Le blueprint place donc R
 ## Étapes de mise en ligne
 
 1. Dans Render, reconnectez GitHub puis créez un **Blueprint** depuis le dépôt privé. Render lit `render.yaml` et crée le service web et la file Key Value gratuits.
-2. Dans les champs secrets demandés par le Blueprint, saisissez le nouveau `DATABASE_URL`, la clé DeepSeek si elle est financée, les trois valeurs du premier administrateur et l’origine Vercel exacte. Les variables liées au premier administrateur sont optionnelles en paire : laissez-les vides pour ne pas créer de compte.
+2. Dans les champs secrets demandés par le Blueprint, saisissez le nouveau `DATABASE_URL`, la clé DeepSeek si elle est financée, les trois valeurs du premier administrateur et l’origine Vercel exacte. Les trois variables du premier administrateur doivent être renseignées ensemble ou laissées vides pour ne pas créer de compte.
 3. Le premier démarrage applique les migrations. Le compte initial créé par `BOOTSTRAP_ADMIN_*` est administrateur de plateforme et doit changer son mot de passe à la première connexion. Après sa création, supprimez le secret `BOOTSTRAP_ADMIN_PASSWORD` dans Render ; la commande ne modifie jamais un compte existant.
 4. Dans Vercel, importez le même dépôt privé et définissez **Root Directory** sur `dropx-admin-v1.0.0`. Laissez le framework Next.js détecté automatiquement.
 5. Dans Vercel, définissez `BACKEND_URL` sur l’URL HTTPS Render, par exemple `https://pedoproject-api-abdoulivo.onrender.com` (sans `/api`). Redéployez le front.
