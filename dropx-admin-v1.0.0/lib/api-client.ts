@@ -179,6 +179,9 @@ export function messageForError(error: unknown): string {
     }
     if (error.status === 429)
       return "Trop de demandes rapprochées. Attendez un instant puis réessayez.";
+    if (error.code === "IMPORT_SCANNER_UNAVAILABLE") {
+      return "Le contrôle antivirus ClamAV n’est pas disponible sur le serveur. Le PDF n’a pas été envoyé; l’administrateur doit raccorder un scanner avant les imports.";
+    }
     if (error.status >= 500) {
       return error.requestId
         ? `Erreur technique du serveur. Référence de suivi : ${error.requestId}.`

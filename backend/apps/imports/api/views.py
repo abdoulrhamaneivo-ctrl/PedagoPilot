@@ -82,7 +82,9 @@ class ImportFileRejectedException(APIException):
 
 class ImportScannerUnavailableException(APIException):
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    default_detail = "The PDF scanner is unavailable; the upload was refused."
+    default_detail = (
+        "Le contrôle antivirus ClamAV est indisponible; le PDF n’a pas été envoyé."
+    )
     default_code = "IMPORT_SCANNER_UNAVAILABLE"
 
 
