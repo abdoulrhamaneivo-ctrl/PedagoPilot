@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import socket
 import struct
@@ -68,6 +69,7 @@ CLAMAV_CHUNK_BYTES = 64 * 1024
 MAX_CANONICAL_JSON_BYTES = 1_000_000
 MAX_CANONICAL_JSON_NODES = 20_000
 MAX_CANONICAL_JSON_DEPTH = 16
+logger = logging.getLogger(__name__)
 
 
 class ImportPolicyViolation(PermissionError):
@@ -219,7 +221,14 @@ def _read_upload(upload: BinaryIO | bytes) -> bytes:
 
 
 def scan_with_clamav(data: bytes) -> None:
-    """Scan bytes using ClamAV's INSTREAM protocol; fail closed on all errors."""
+    """Scan with ClamAV, unless an explicit deployment flag disables scanning."""
+    if not getattr(settings, "IMPORT_ANTIVIRUS_ENABLED", True):
+        # Preserve an operational log so unscanned uploads are never silent to maintainers.
+        logger.warning(
+            "PDF antivirus scan is disabled; accepting upload without malware scanning."
+        )
+        return
+
     host = str(getattr(settings, "CLAMAV_HOST", "")).strip()
     if not host:
         raise ImportScannerUnavailable("ClamAV is not configured; the upload was refused.")
@@ -405,6 +414,11 @@ def creer_import(
                     "etat": document.etat,
                     "sha256": digest,
                     "classe_cible_id": str(target.pk) if target else None,
+                    "controle_antivirus": (
+                        "désactivé"
+                        if not getattr(settings, "IMPORT_ANTIVIRUS_ENABLED", True)
+                        else "effectué"
+                    ),
                 },
             )
             transaction.on_commit(lambda: _enqueue_or_mark_failed(document.pk))

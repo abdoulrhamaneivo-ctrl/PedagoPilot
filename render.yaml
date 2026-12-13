@@ -52,6 +52,9 @@ services:
         value: https://pedago-pilot.vercel.app
       - key: CSRF_TRUSTED_ORIGINS
         value: https://pedago-pilot.vercel.app
+      # Temporary pilot override: imports remain PDF/size validated but are not malware-scanned.
+      - key: IMPORT_ANTIVIRUS_ENABLED
+        value: "false"
       - key: IMPORT_LLM_PROVIDER
         value: deepseek
       - key: DEEPSEEK_API_KEY

@@ -60,6 +60,8 @@ DECLARATION_LATE_AFTER_HOURS = _positive_integer_setting("DECLARATION_LATE_AFTER
 PRIVATE_IMPORT_ROOT = Path(
     os.environ.get("PRIVATE_IMPORT_ROOT", "/var/lib/pedago-private/imports")
 ).expanduser()
+# Keep malware scanning enabled unless an administrator explicitly disables it.
+IMPORT_ANTIVIRUS_ENABLED = _boolean_setting("IMPORT_ANTIVIRUS_ENABLED", True)
 CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "").strip()
 CLAMAV_PORT = _positive_integer_setting("CLAMAV_PORT", 3310)
 try:
