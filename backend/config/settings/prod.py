@@ -21,6 +21,10 @@ if (
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = True
+# Render probes this endpoint over its internal HTTP network. Exempting only
+# the non-sensitive health route lets those probes receive 200 without
+# weakening HTTPS enforcement for application traffic.
+SECURE_REDIRECT_EXEMPT = [r"^health/$"]
 
 
 def _boolean_environment_setting(name: str, default: bool) -> bool:
