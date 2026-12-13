@@ -1,0 +1,206 @@
+# Local-development stack only. It selects config.settings.dev, runs runserver,
+# and publishes the API port; do not deploy this Compose file to production.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pedago_pilot}
+      POSTGRES_USER: ${POSTGRES_USER:-pedago_pilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DEBUG: ${DEBUG:-false}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      POSTGRES_DB: ${POSTGRES_DB:-pedago_pilot}
+      POSTGRES_USER: ${POSTGRES_USER:-pedago_pilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_CACHE_URL: redis://redis:6379/2
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+      PRIVATE_IMPORT_ROOT: ${PRIVATE_IMPORT_ROOT:-/var/lib/pedago-private/imports}
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-5}
+      IMPORT_DOWNLOAD_URL_TTL_SECONDS: ${IMPORT_DOWNLOAD_URL_TTL_SECONDS:-300}
+      IMPORT_LLM_PROVIDER: ${IMPORT_LLM_PROVIDER:-disabled}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      IMPORT_LLM_MODEL: ${IMPORT_LLM_MODEL:-deepseek-flash}
+      IMPORT_LLM_TIMEOUT_SECONDS: ${IMPORT_LLM_TIMEOUT_SECONDS:-90}
+      DASHBOARD_DELAY_THRESHOLD_MINUTES: ${DASHBOARD_DELAY_THRESHOLD_MINUTES:-240}
+      DASHBOARD_UNREPORTED_AFTER_HOURS: ${DASHBOARD_UNREPORTED_AFTER_HOURS:-48}
+      ALERT_EMAIL_ENABLED: ${ALERT_EMAIL_ENABLED:-false}
+      ALERT_EMAIL_MAX_ATTEMPTS: ${ALERT_EMAIL_MAX_ATTEMPTS:-3}
+      ALERT_REPORT_NO_MAKEUP_AFTER_DAYS: ${ALERT_REPORT_NO_MAKEUP_AFTER_DAYS:-7}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp-relay.brevo.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-false}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
+      PASSWORD_RESET_TIMEOUT: ${PASSWORD_RESET_TIMEOUT:-1800}
+      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:-http://localhost:3000/auth/split/reset-password}
+      REPORTS_ROOT: ${REPORTS_ROOT:-/var/lib/pedago-private/reports}
+      REPORTS_CREATE_THROTTLE_RATE: ${REPORTS_CREATE_THROTTLE_RATE:-20/hour}
+      REPORTS_READ_THROTTLE_RATE: ${REPORTS_READ_THROTTLE_RATE:-300/hour}
+      REPORTS_IP_THROTTLE_RATE: ${REPORTS_IP_THROTTLE_RATE:-300/hour}
+      ASSISTANT_CONVERSATION_CREATE_THROTTLE_RATE: ${ASSISTANT_CONVERSATION_CREATE_THROTTLE_RATE:-30/hour}
+      ASSISTANT_CONVERSATION_READ_THROTTLE_RATE: ${ASSISTANT_CONVERSATION_READ_THROTTLE_RATE:-600/hour}
+      ASSISTANT_MESSAGE_CREATE_THROTTLE_RATE: ${ASSISTANT_MESSAGE_CREATE_THROTTLE_RATE:-30/hour}
+      ASSISTANT_IP_THROTTLE_RATE: ${ASSISTANT_IP_THROTTLE_RATE:-100/hour}
+      ASSISTANT_TRUSTED_PROXY_IPS: ${ASSISTANT_TRUSTED_PROXY_IPS:-}
+    # Local-only bridge to the host's clamd process; never expose this scanner port publicly.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    volumes:
+      - private_imports:${PRIVATE_IMPORT_ROOT:-/var/lib/pedago-private/imports}
+      - private_reports:${REPORTS_ROOT:-/var/lib/pedago-private/reports}
+    ports:
+      # The LAN-shared Vite frontend proxies API calls; keep Django host-local.
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DEBUG: ${DEBUG:-false}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      POSTGRES_DB: ${POSTGRES_DB:-pedago_pilot}
+      POSTGRES_USER: ${POSTGRES_USER:-pedago_pilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_CACHE_URL: redis://redis:6379/2
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
+      PRIVATE_IMPORT_ROOT: ${PRIVATE_IMPORT_ROOT:-/var/lib/pedago-private/imports}
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-5}
+      IMPORT_DOWNLOAD_URL_TTL_SECONDS: ${IMPORT_DOWNLOAD_URL_TTL_SECONDS:-300}
+      IMPORT_LLM_PROVIDER: ${IMPORT_LLM_PROVIDER:-disabled}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      IMPORT_LLM_MODEL: ${IMPORT_LLM_MODEL:-deepseek-flash}
+      IMPORT_LLM_TIMEOUT_SECONDS: ${IMPORT_LLM_TIMEOUT_SECONDS:-90}
+      DASHBOARD_DELAY_THRESHOLD_MINUTES: ${DASHBOARD_DELAY_THRESHOLD_MINUTES:-240}
+      DASHBOARD_UNREPORTED_AFTER_HOURS: ${DASHBOARD_UNREPORTED_AFTER_HOURS:-48}
+      ALERT_EMAIL_ENABLED: ${ALERT_EMAIL_ENABLED:-false}
+      ALERT_EMAIL_MAX_ATTEMPTS: ${ALERT_EMAIL_MAX_ATTEMPTS:-3}
+      ALERT_REPORT_NO_MAKEUP_AFTER_DAYS: ${ALERT_REPORT_NO_MAKEUP_AFTER_DAYS:-7}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp-relay.brevo.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-false}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
+      REPORTS_ROOT: ${REPORTS_ROOT:-/var/lib/pedago-private/reports}
+    # Keep worker DNS consistent with API if a future import task needs scanner access.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["python", "-m", "celery", "-A", "config.celery:app", "worker", "--loglevel=INFO"]
+    volumes:
+      - private_imports:${PRIVATE_IMPORT_ROOT:-/var/lib/pedago-private/imports}
+      - private_reports:${REPORTS_ROOT:-/var/lib/pedago-private/reports}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  beat:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      DEBUG: ${DEBUG:-false}
+      POSTGRES_DB: ${POSTGRES_DB:-pedago_pilot}
+      POSTGRES_USER: ${POSTGRES_USER:-pedago_pilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_CACHE_URL: redis://redis:6379/2
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      PRIVATE_IMPORT_ROOT: ${PRIVATE_IMPORT_ROOT:-/var/lib/pedago-private/imports}
+      DASHBOARD_DELAY_THRESHOLD_MINUTES: ${DASHBOARD_DELAY_THRESHOLD_MINUTES:-240}
+      DASHBOARD_UNREPORTED_AFTER_HOURS: ${DASHBOARD_UNREPORTED_AFTER_HOURS:-48}
+      ALERT_EMAIL_ENABLED: ${ALERT_EMAIL_ENABLED:-false}
+      ALERT_EMAIL_MAX_ATTEMPTS: ${ALERT_EMAIL_MAX_ATTEMPTS:-3}
+      ALERT_REPORT_NO_MAKEUP_AFTER_DAYS: ${ALERT_REPORT_NO_MAKEUP_AFTER_DAYS:-7}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp-relay.brevo.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      EMAIL_USE_SSL: ${EMAIL_USE_SSL:-false}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+      EMAIL_TIMEOUT: ${EMAIL_TIMEOUT:-10}
+      REPORTS_ROOT: ${REPORTS_ROOT:-/var/lib/pedago-private/reports}
+    command: ["python", "-m", "celery", "-A", "config.celery:app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    volumes:
+      - private_reports:${REPORTS_ROOT:-/var/lib/pedago-private/reports}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  private_imports:
+  private_reports:

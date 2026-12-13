@@ -1,0 +1,65 @@
+# Free pilot: the API, one low-concurrency worker, and Celery Beat share one
+# Render web instance; their queue and private files are not durable on free plans.
+services:
+  - type: keyvalue
+    name: pedoproject-queue
+    plan: free
+    region: ohio
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []
+
+  - type: web
+    name: pedoproject-api-abdoulivo
+    runtime: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: python run_render_free.py
+    healthCheckPath: /health/
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_CONN_MAX_AGE
+        value: "0"
+      - key: REDIS_CACHE_URL
+        fromService:
+          name: pedoproject-queue
+          type: keyvalue
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: pedoproject-queue
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          name: pedoproject-queue
+          type: keyvalue
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          name: pedoproject-queue
+          type: keyvalue
+          property: connectionString
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: IMPORT_LLM_PROVIDER
+        value: deepseek
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: IMPORT_LLM_MODEL
+        value: deepseek-flash
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_NAME
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false

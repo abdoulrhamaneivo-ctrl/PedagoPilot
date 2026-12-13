@@ -1,0 +1,88 @@
+[project]
+name = "pedago-pilot-backend"
+version = "0.1.0"
+description = "API backend for PÉDAGO PILOT"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "argon2-cffi>=25.1,<26",
+    "celery[redis]>=5.7,<6",
+    "django-cors-headers>=4.7,<5",
+    "django-csp>=4.0,<5",
+    "Django>=5.2,<5.3",
+    "djangorestframework>=3.16,<4",
+    "drf-spectacular>=0.28,<1",
+    "gunicorn>=23,<24",
+    "openpyxl>=3.1,<4",
+    "pdfplumber>=0.11.11,<0.12",
+    "psycopg[binary]>=3.2,<4",
+    "reportlab>=4.2,<6",
+]
+
+[dependency-groups]
+dev = [
+    "bandit>=1.8,<2",
+    "coverage[toml]>=7.6,<8",
+    "django-stubs[compatible-mypy]>=5.2,<6",
+    "djangorestframework-stubs>=3.15,<4",
+    "factory-boy>=3.3,<4",
+    "hypothesis>=6.120,<7",
+    "mypy>=1.14,<2",
+    "pip-audit>=2.8,<3",
+    "pytest>=9.0.3,<10",
+    "pytest-cov>=6,<7",
+    "pytest-django>=4.9,<5",
+    "ruff>=0.14,<1",
+    "types-openpyxl>=3.1,<4",
+    "types-reportlab>=4.2,<5",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
+python_files = ["test_*.py", "*_tests.py"]
+addopts = "--strict-markers --strict-config"
+markers = [
+    "rule(id): links a test to a business rule, e.g. RG-04",
+    "integration: requires external services such as PostgreSQL or Redis",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+
+[tool.mypy]
+plugins = ["mypy_django_plugin.main"]
+python_version = "3.12"
+warn_unused_configs = true
+warn_return_any = true
+warn_unreachable = true
+show_error_codes = true
+exclude = ["(^|/)migrations/", "(^|/)tests?/"]
+
+[[tool.mypy.overrides]]
+module = ["apps.*.services", "apps.*.services.*"]
+strict = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings.dev"
+
+[tool.coverage.run]
+branch = true
+include = [
+    "apps/*/services.py",
+    "apps/*/services/*.py",
+    "apps/*/services/**/*.py",
+    "apps/*/domain.py",
+    "apps/*/domain/*.py",
+    "apps/*/domain/**/*.py",
+]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

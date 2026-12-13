@@ -1,0 +1,7 @@
+# PÉDAGO PILOT
+
+> Espace pédagogique de l’École Multinationale Supérieure des Postes (EMSP), à Abidjan.
+
+PÉDAGO PILOT accompagne le suivi des emplois du temps publiés, des déclarations de séances, de la progression des modules, des alertes pédagogiques et des rapports de classe.
+
+Les accès et les classes visibles dépendent des affectations gérées par l’établissement. Les chiffres pédagogiques proviennent des données autorisées du serveur.
