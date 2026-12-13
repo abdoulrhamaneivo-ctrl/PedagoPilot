@@ -26,6 +26,7 @@ from apps.accounts.api.serializers import ErrorEnvelopeSerializer
 from apps.accounts.models import Utilisateur
 from apps.imports.api.serializers import (
     EmptyImportRequestSerializer,
+    ImportConfirmationRequestSerializer,
     ImportConfirmationResponseSerializer,
     ImportDocumentResponseSerializer,
     ImportListQuerySerializer,
@@ -329,7 +330,7 @@ class ImportConfirmView(APIView):
 
     @extend_schema(
         operation_id="imports_confirm",
-        request=EmptyImportRequestSerializer,
+        request=ImportConfirmationRequestSerializer,
         responses={
             200: ImportConfirmationResponseSerializer,
             400: ErrorEnvelopeSerializer,
@@ -342,7 +343,7 @@ class ImportConfirmView(APIView):
         },
     )
     def post(self, request: Request, import_id: UUID) -> Response:
-        body = EmptyImportRequestSerializer(data=request.data)
+        body = ImportConfirmationRequestSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         result = cast(
             ImportConfirmation,
@@ -352,6 +353,7 @@ class ImportConfirmView(APIView):
                 import_id=import_id,
                 request_id=_request_id(request),
                 ip=_request_ip(request),
+                motif_revision=body.validated_data.get("motif_revision", ""),
             ),
         )
         payload = {

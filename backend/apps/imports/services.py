@@ -56,7 +56,7 @@ from apps.imports.selectors import (
 )
 from apps.planning.domain import PlanningConflict, PlanningValidationError, SessionInput
 from apps.planning.models import ProgrammationVersion
-from apps.planning.selectors import lock_class
+from apps.planning.selectors import get_version_courante, lock_class
 from apps.planning.services import confirm_programmation_version, prepare_programmation_version
 from apps.referentiel.domain import normalize_text
 from apps.referentiel.models import Classe, Enseignant, ModuleEnseignant
@@ -709,6 +709,7 @@ def _evaluate_canonical(
             annee_academique_id=target.annee_academique_id,
             numero_semaine=canonical["header"]["week_number"],
         )
+        current_version = get_version_courante(metrics_scope, week) if week is not None else None
         existing_week_numbers = get_existing_week_numbers(
             metrics_scope,
             classe_id=target.pk,
@@ -719,7 +720,10 @@ def _evaluate_canonical(
             canonical,
             class_level=target.niveau,
             active_academic_year=(year.date_debut, year.date_fin),
-            official_week_exists=week is not None,
+            official_week_exists=(
+                current_version is not None
+                and current_version.statut == ProgrammationVersion.Statut.OFFICIELLE
+            ),
             module_match_results=module_matches,
             teacher_match_results=teacher_matches,
             calendar_week_numbers=None,
@@ -1824,8 +1828,9 @@ def confirmer_import(
     *,
     request_id: str,
     ip: str | None,
+    motif_revision: str = "",
 ) -> ImportConfirmation:
-    """Prepare a linked EP-4 version and confirm only an ordinary draft."""
+    """Confirm a reviewed import, requiring a Director reason to replace a published week."""
     scope = _actor_scope(actor)
     parsed_id = _parse_uuid(import_id, "import_id")
     if parsed_id is None:
@@ -1851,8 +1856,6 @@ def confirmer_import(
     target = get_class(scope, initial.classe_cible_id)
     if not target.est_active:
         raise ImportConflict("The target class is inactive.")
-
-    from apps.planning.models import ProgrammationVersion
 
     with transaction.atomic():
         target = lock_class(scope, target.pk)
@@ -1893,6 +1896,34 @@ def confirmer_import(
         )
         before = _state_snapshot(document)
         try:
+            week = get_official_week(
+                scope,
+                classe_id=target.pk,
+                annee_academique_id=target.annee_academique_id,
+                numero_semaine=int(canonical["header"]["week_number"]),
+            )
+            base_version = get_version_courante(scope, week) if week is not None else None
+            is_revision = (
+                base_version is not None
+                and base_version.statut == ProgrammationVersion.Statut.OFFICIELLE
+            )
+            if is_revision:
+                # Pin the revision to the official version observed here; the planning service
+                # rechecks this base under lock so a concurrent publication cannot be replaced.
+                if actor.role != Utilisateur.Role.DIRECTEUR:
+                    raise ImportPolicyViolation(
+                        "Une mise à jour d’un planning publié doit être confirmée par le Directeur."
+                    )
+                if not isinstance(motif_revision, str) or not 5 <= len(
+                    motif_revision.strip()
+                ) <= 500:
+                    raise ImportValidationError(
+                        "Indiquez un motif de mise à jour de 5 à 500 caractères."
+                    )
+            elif motif_revision:
+                raise ImportValidationError(
+                    "Un motif de révision n’est accepté que pour une semaine déjà publiée."
+                )
             version = prepare_programmation_version(
                 actor=actor,
                 classe_id=target.pk,
@@ -1904,6 +1935,10 @@ def confirmer_import(
                 request_id=request_id,
                 ip=ip,
                 source_document_id=document.pk,
+                expected_base_version_id=(
+                    base_version.pk if is_revision and base_version is not None else None
+                ),
+                motif_revision=motif_revision.strip() if is_revision else "",
             )
             if version.statut == ProgrammationVersion.Statut.BROUILLON:
                 version = confirm_programmation_version(

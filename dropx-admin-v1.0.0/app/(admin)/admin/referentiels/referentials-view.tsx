@@ -46,6 +46,7 @@ export function ReferentialsView() {
   const [calendarStart, setCalendarStart] = useState(today());
   const [holidays, setHolidays] = useState("");
   const [noClassDays, setNoClassDays] = useState("");
+  const [editingCalendarId, setEditingCalendarId] = useState("");
   const [teacherTitle, setTeacherTitle] = useState("");
   const [teacherName, setTeacherName] = useState("");
   const institutionRows = institutions.data?.results ?? [];
@@ -71,6 +72,44 @@ export function ReferentialsView() {
     setBusy(item.id); setError(""); setNotice("");
     try { await apiRequest(`admin/calendrier/${item.id}/cloture/`, { method: "POST", body: JSON.stringify({}) }); calendars.reload(); setNotice("Le semestre a été clôturé manuellement."); }
     catch (cause) { setError(messageForError(cause)); }
+    finally { setBusy(""); }
+  }
+  function editCalendar(item: Calendar) {
+    setError(""); setNotice("");
+    setEditingCalendarId(item.id);
+    setCalendarClass(item.classe_id);
+    setCalendarSemester(String(item.semestre));
+    setCalendarStart(item.date_debut);
+    setHolidays(item.jours_feries.join(", "));
+    setNoClassDays(item.jours_sans_cours.join(", "));
+    window.requestAnimationFrame(() =>
+      document.getElementById("semester-calendar-form")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  }
+  function cancelCalendarEdit() {
+    setEditingCalendarId("");
+    setCalendarClass(""); setCalendarSemester("1"); setCalendarStart(today());
+    setHolidays(""); setNoClassDays("");
+  }
+  async function saveCalendar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy("calendar"); setError(""); setNotice("");
+    const payload = {
+      classe_id: calendarClass,
+      semestre: Number(calendarSemester),
+      date_debut: calendarStart,
+      jours_feries: csvDates(holidays),
+      jours_sans_cours: csvDates(noClassDays),
+    };
+    try {
+      if (editingCalendarId) {
+        await apiRequest(`admin/calendrier/${editingCalendarId}/`, { method: "PATCH", body: JSON.stringify(payload) });
+        setNotice("Le calendrier a été mis à jour. Les dates retirées de « sans cours » pourront maintenant recevoir une programmation.");
+      } else {
+        await apiRequest("admin/calendrier/", { method: "POST", body: JSON.stringify(payload) });
+        setNotice("Le calendrier a été créé.");
+      }
+      cancelCalendarEdit(); calendars.reload();
+    } catch (cause) { setError(messageForError(cause)); }
     finally { setBusy(""); }
   }
   function refreshAll() { [institutions, filieres, years, classes, calendars, teachers].forEach((item) => item.reload()); }
@@ -102,7 +141,56 @@ export function ReferentialsView() {
       <Card><CardHeader><CardTitle><GraduationCap className="mr-2 inline h-4 w-4 text-primary" />Filières</CardTitle></CardHeader><CardContent><form className="space-y-2" onSubmit={(event) => void submit(event, "filiere", "admin/filieres/", { institution_id: institutionId, nom: filiereName, code_faculte: "" }, () => setFiliereName(""), filieres.reload)}><Select label="Établissement" required value={institutionId} onChange={(event) => setInstitutionId(event.target.value)}><option value="">Choisir…</option>{institutionRows.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}</Select><div className="flex items-end gap-2"><Input label="Nom de la filière" required value={filiereName} onChange={(event) => setFiliereName(event.target.value)} /><Button type="submit" size="sm" isLoading={busy === "filiere"} disabled={!institutionId}><Plus className="h-4 w-4" />Ajouter</Button></div></form><div className="mt-4 space-y-2">{filiereRows.map((item) => <Row key={item.id} name={item.nom} detail={institutionRows.find((row) => row.id === item.institution_id)?.nom ?? "Établissement"} busy={busy === item.id} onRename={(value) => renameReference(`admin/filieres/${item.id}/`, "nom", value)} onArchive={() => archiveReference("filieres", item.id)} />)}{filiereRows.length === 0 && <Empty label="Aucune filière enregistrée." />}</div></CardContent></Card>
       <Card><CardHeader><CardTitle><CalendarDays className="mr-2 inline h-4 w-4 text-primary" />Années académiques</CardTitle><p className="mt-1 text-xs text-muted-foreground">La date de fin reste vide jusqu’à la clôture manuelle.</p></CardHeader><CardContent><form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={(event) => void submit(event, "year", "admin/annees-academiques/", { libelle: yearLabel, date_debut: yearStart, est_courante: true }, () => setYearLabel(""), years.reload)}><Input label="Libellé" required value={yearLabel} onChange={(event) => setYearLabel(event.target.value)} placeholder="2026-2027" /><Input label="Date de début" type="date" required value={yearStart} onChange={(event) => setYearStart(event.target.value)} /><Button type="submit" size="sm" isLoading={busy === "year"}><Plus className="h-4 w-4" />Créer</Button></form><div className="mt-4 space-y-2">{yearRows.map((item) => <Row key={item.id} name={item.libelle} detail={`${item.date_debut}${item.date_fin ? ` – ${item.date_fin}` : " · fin manuelle"}`} badge={item.est_courante ? "Année courante" : undefined} busy={busy === item.id} onRename={(value) => renameReference(`admin/annees-academiques/${item.id}/`, "libelle", value)} onArchive={() => archiveReference("annees-academiques", item.id)} />)}{yearRows.length === 0 && <Empty label="Aucune année académique enregistrée." />}</div></CardContent></Card>
       <Card><CardHeader><CardTitle><School className="mr-2 inline h-4 w-4 text-primary" />Classes</CardTitle><p className="mt-1 text-xs text-muted-foreground">Une classe nouvellement créée doit être activée avant d’être affectée.</p></CardHeader><CardContent><form className="space-y-2" onSubmit={(event) => void submit(event, "class", "admin/classes/", { filiere_id: filiereId, niveau: classLevel, promotion, nom: className, annee_academique_id: yearId, aliases: [] }, () => setClassName(""), classes.reload)}><div className="grid gap-2 sm:grid-cols-2"><Select label="Filière" required value={filiereId} onChange={(event) => setFiliereId(event.target.value)}><option value="">Choisir…</option>{filiereRows.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}</Select><Select label="Année académique" required value={yearId} onChange={(event) => setYearId(event.target.value)}><option value="">Choisir…</option>{yearRows.map((item) => <option key={item.id} value={item.id}>{item.libelle}</option>)}</Select><Select label="Niveau" value={classLevel} onChange={(event) => setClassLevel(event.target.value)}>{["L1", "L2", "L3", "M1", "M2"].map((item) => <option key={item}>{item}</option>)}</Select><Input label="Promotion" required value={promotion} onChange={(event) => setPromotion(event.target.value)} placeholder="PROMO 3" /></div><div className="flex items-end gap-2"><Input label="Nom de la classe" required value={className} onChange={(event) => setClassName(event.target.value)} /><Button type="submit" size="sm" isLoading={busy === "class"} disabled={!filiereId || !yearId}><Plus className="h-4 w-4" />Créer</Button></div></form><div className="mt-4 space-y-2">{classRows.map((item) => <Row key={item.id} name={item.nom} detail={`${filiereRows.find((row) => row.id === item.filiere_id)?.nom ?? "Filière"} · ${yearRows.find((row) => row.id === item.annee_academique_id)?.libelle ?? "Année"} · ${item.promotion}`} badge={item.est_active ? "Active" : "Inactive"} busy={busy === item.id} onRename={(value) => renameReference(`admin/classes/${item.id}/`, "nom", value)} onArchive={() => archiveReference("classes", item.id)} action={<Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void activate(item)}>{item.est_active ? "Désactiver" : "Activer"}</Button>} />)}{classRows.length === 0 && <Empty label="Aucune classe enregistrée." />}</div></CardContent></Card>
-      <Card><CardHeader><CardTitle><CalendarDays className="mr-2 inline h-4 w-4 text-primary" />Calendriers de semestre</CardTitle><p className="mt-1 text-xs text-muted-foreground">Le début est défini ici; la fin se fait par action explicite.</p></CardHeader><CardContent><form className="space-y-2" onSubmit={(event) => void submit(event, "calendar", "admin/calendrier/", { classe_id: calendarClass, semestre: Number(calendarSemester), date_debut: calendarStart, jours_feries: csvDates(holidays), jours_sans_cours: csvDates(noClassDays) }, () => { setHolidays(""); setNoClassDays(""); }, calendars.reload)}><div className="grid gap-2 sm:grid-cols-3"><Select label="Classe" required value={calendarClass} onChange={(event) => setCalendarClass(event.target.value)}><option value="">Choisir…</option>{classRows.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}</Select><Select label="Semestre" value={calendarSemester} onChange={(event) => setCalendarSemester(event.target.value)}>{Array.from({ length: 10 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}</Select><Input label="Début du semestre" type="date" required value={calendarStart} onChange={(event) => setCalendarStart(event.target.value)} /></div><div className="grid gap-2 sm:grid-cols-2"><Input label="Jours fériés (dates séparées par virgule)" value={holidays} onChange={(event) => setHolidays(event.target.value)} placeholder="2026-12-25, 2027-01-01" /><Input label="Jours sans cours (dates séparées par virgule)" value={noClassDays} onChange={(event) => setNoClassDays(event.target.value)} /></div><Button type="submit" size="sm" isLoading={busy === "calendar"} disabled={!calendarClass}><Plus className="h-4 w-4" />Créer le calendrier</Button></form><div className="mt-4 space-y-2">{calendarRows.map((item) => <Row key={item.id} name={`${classRows.find((row) => row.id === item.classe_id)?.nom ?? "Classe"} · semestre ${item.semestre}`} detail={`${item.date_debut}${item.date_fin ? ` – clôturé le ${item.date_fin}` : " · en cours"} · ${item.jours_sans_cours.length} jour(s) sans cours`} busy={busy === item.id} onArchive={() => archiveReference("calendriers", item.id)} action={!item.date_fin ? <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void closeCalendar(item)}>Clôturer</Button> : undefined} />)}{calendarRows.length === 0 && <Empty label="Aucun calendrier de semestre enregistré." />}</div></CardContent></Card>
+      <Card>
+        <CardHeader>
+          <CardTitle><CalendarDays className="mr-2 inline h-4 w-4 text-primary" />Calendriers de semestre</CardTitle>
+          <p className="mt-1 text-xs text-muted-foreground">Le début est défini ici; la fin se fait par action explicite. Un calendrier actif peut être corrigé si un planning change.</p>
+        </CardHeader>
+        <CardContent>
+          {/* Editing the calendar lets an administrator remove an outdated no-class date before reanalysis. */}
+          <form id="semester-calendar-form" className="space-y-2" onSubmit={(event) => void saveCalendar(event)}>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <Select label="Classe" required value={calendarClass} onChange={(event) => setCalendarClass(event.target.value)}>
+                <option value="">Choisir…</option>{classRows.map((item) => <option key={item.id} value={item.id}>{item.nom}</option>)}
+              </Select>
+              <Select label="Semestre" value={calendarSemester} onChange={(event) => setCalendarSemester(event.target.value)}>
+                {Array.from({ length: 10 }, (_, index) => <option key={index + 1}>{index + 1}</option>)}
+              </Select>
+              <Input label="Début du semestre" type="date" required value={calendarStart} onChange={(event) => setCalendarStart(event.target.value)} />
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Input label="Jours fériés (dates séparées par virgule)" value={holidays} onChange={(event) => setHolidays(event.target.value)} placeholder="2026-12-25, 2027-01-01" />
+              <div>
+                <Input label="Dates sans cours (séparées par virgule)" value={noClassDays} onChange={(event) => setNoClassDays(event.target.value)} placeholder="2026-12-11, 2026-12-25" />
+                <p className="mt-1 text-xs text-muted-foreground">Ce sont des dates précises. Pour autoriser le cours du vendredi, modifiez le calendrier et retirez la date du vendredi de cette liste.</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" size="sm" isLoading={busy === "calendar"} disabled={!calendarClass}>
+                {editingCalendarId ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {editingCalendarId ? "Enregistrer les changements" : "Créer le calendrier"}
+              </Button>
+              {editingCalendarId && <Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={cancelCalendarEdit}>Annuler la modification</Button>}
+            </div>
+          </form>
+          <div className="mt-4 space-y-2">
+            {calendarRows.map((item) => (
+              <Row
+                key={item.id}
+                name={`${classRows.find((row) => row.id === item.classe_id)?.nom ?? "Classe"} · semestre ${item.semestre}`}
+                detail={`${item.date_debut}${item.date_fin ? ` – clôturé le ${item.date_fin}` : " · en cours"} · ${item.jours_sans_cours.length} date(s) sans cours`}
+                busy={busy === item.id}
+                onArchive={() => archiveReference("calendriers", item.id)}
+                action={!item.date_fin ? <>
+                  <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => editCalendar(item)}><Pencil className="h-3.5 w-3.5" />Modifier</Button>
+                  <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void closeCalendar(item)}>Clôturer</Button>
+                </> : undefined}
+              />
+            ))}
+            {calendarRows.length === 0 && <Empty label="Aucun calendrier de semestre enregistré." />}
+          </div>
+        </CardContent>
+      </Card>
       <Card><CardHeader><CardTitle><Users className="mr-2 inline h-4 w-4 text-primary" />Répertoire des enseignants</CardTitle></CardHeader><CardContent><form className="grid gap-2 sm:grid-cols-[120px_1fr_auto] sm:items-end" onSubmit={(event) => void submit(event, "teacher", "admin/enseignants/", { titre: teacherTitle, nom_complet: teacherName, statut: "ACTIF" }, () => { setTeacherTitle(""); setTeacherName(""); }, teachers.reload)}><Input label="Titre" value={teacherTitle} onChange={(event) => setTeacherTitle(event.target.value)} placeholder="Dr" /><Input label="Nom complet" required value={teacherName} onChange={(event) => setTeacherName(event.target.value)} /><Button type="submit" size="sm" isLoading={busy === "teacher"}><Plus className="h-4 w-4" />Ajouter</Button></form><div className="mt-4 max-h-64 space-y-2 overflow-auto">{teacherRows.map((item) => <Row key={item.id} name={`${item.titre} ${item.nom_complet}`.trim()} detail={item.statut} busy={busy === item.id} onRename={(value) => renameReference(`admin/enseignants/${item.id}/`, "nom_complet", value)} onArchive={() => archiveReference("enseignants", item.id)} />)}{teacherRows.length === 0 && <Empty label="Aucun enseignant au répertoire." />}</div></CardContent></Card>
     </div>
   </>;

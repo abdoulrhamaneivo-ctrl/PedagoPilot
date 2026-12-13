@@ -49,6 +49,18 @@ class EmptyImportRequestSerializer(StrictRequestSerializer):
         raise serializers.ValidationError({"unknown_fields": "This operation accepts no body."})
 
 
+class ImportConfirmationRequestSerializer(StrictRequestSerializer):
+    """Optional audited reason supplied when replacing a published week."""
+
+    motif_revision = serializers.CharField(
+        required=False,
+        allow_blank=False,
+        min_length=5,
+        max_length=500,
+        trim_whitespace=True,
+    )
+
+
 class ImportDocumentResponseSerializer(serializers.ModelSerializer[ImportDocument]):
     fichier_url = serializers.SerializerMethodField()
     fichier_url_expire_dans_secondes = serializers.SerializerMethodField()

@@ -46,6 +46,13 @@ export function ImportsView() {
       form.set("fichier", file);
       if (selectedClassId) form.set("classe_cible_id", selectedClassId);
       const created = await apiRequest<ImportDocument>("imports/", { method: "POST", body: form });
+      if (created.etat === "CONFIRMED") {
+        setActionError("Ce PDF identique est déjà publié pour cette classe. Pour mettre le planning à jour, exportez puis envoyez le nouveau PDF modifié; la version publiée sera conservée dans l’historique.");
+        setFile(null);
+        if (inputRef.current) inputRef.current.value = "";
+        reload();
+        return;
+      }
       router.push(`/app/imports/${created.id}`);
     } catch (cause) {
       setActionError(messageForError(cause));
@@ -145,6 +152,12 @@ export function ImportsView() {
             <p>
               La confirmation crée une version de planning. Les personnes concernées verront alors
               le programme officiel de leur classe.
+            </p>
+            <p>
+              Pour corriger une semaine déjà publiée, envoyez le PDF modifié pour la même classe. Si la semaine est officielle, le Directeur confirme la nouvelle version avec un motif; l’ancienne version et les signatures restent protégées.
+            </p>
+            <p>
+              Un PDF strictement identique déjà publié est reconnu comme doublon. Il faut sélectionner le fichier actualisé contenant le nouveau cours du vendredi.
             </p>
           </CardContent>
         </Card>

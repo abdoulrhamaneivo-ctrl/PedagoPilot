@@ -207,6 +207,7 @@ function ImportDetailContent({
   const [busy, setBusy] = useState("");
   const [errorAction, setErrorAction] = useState("");
   const [success, setSuccess] = useState("");
+  const [revisionReason, setRevisionReason] = useState("");
   const [reviewSaved, setReviewSaved] = useState(Boolean(initialMaps.revue_effectuee));
 
   const suggestedModuleMap = useMemo(() => {
@@ -302,13 +303,13 @@ function ImportDetailContent({
     setErrorAction("");
     setSuccess("");
     try {
-      await apiRequest(`imports/${importId}/confirm/`, {
+      const result = await apiRequest<{ programmation_version_statut: string }>(`imports/${importId}/confirm/`, {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify(requiresPublishedRevision ? { motif_revision: revisionReason.trim() } : {}),
       });
-      setSuccess(
-        "La programmation a été confirmée. La nouvelle version est publiée pour cette classe.",
-      );
+      setSuccess(result.programmation_version_statut === "A_VALIDER"
+        ? "La correction a été enregistrée. Comme elle touche des séances déjà signées, le Directeur doit maintenant examiner et valider la révision dans le planning officiel."
+        : "La programmation a été confirmée. La nouvelle version est publiée pour cette classe.");
       reload();
     } catch (cause) {
       setErrorAction(messageForError(cause));
@@ -380,6 +381,12 @@ function ImportDetailContent({
   const canReview =
     ["READY_FOR_REVIEW", "NEEDS_REVIEW", "BLOCKED"].includes(document.etat) &&
     Boolean(canonical.cells?.length);
+  const requiresPublishedRevision = Array.isArray(document.anomalies_json) &&
+    document.anomalies_json.some((item) => Boolean(item && typeof item === "object" &&
+      (item as Record<string, unknown>).code === "V08_REVISION_REQUIRED"));
+  const hasNoClassDayConflict = Array.isArray(document.anomalies_json) &&
+    document.anomalies_json.some((item) => Boolean(item && typeof item === "object" &&
+      (item as Record<string, unknown>).code === "V12_SESSION_ON_NO_CLASS_DAY"));
   const allModulesMapped = moduleNames.every(
     (name) =>
       effectiveModuleMap[name] &&
@@ -412,6 +419,14 @@ function ImportDetailContent({
         />
         <Summary label="Points signalés" value={String(warningCount)} />
       </div>
+      {canReview && hasNoClassDayConflict && (
+        <div role="status" className="mt-4 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm">
+          <p className="font-medium">Une séance tombe sur une date actuellement marquée « sans cours ».</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Si le calendrier a été corrigé, cliquez sur « Enregistrer la revue » pour refaire les vérifications avec les nouvelles dates. Sinon, demandez à l’Admin de retirer cette date du calendrier actif avant de confirmer.
+          </p>
+        </div>
+      )}
       {(errorAction || success) && (
         <div
           className={`mt-4 rounded-lg border p-3 text-sm ${errorAction ? "border-destructive/25 bg-destructive/5 text-destructive" : "border-success/25 bg-success/5 text-success"}`}
@@ -646,6 +661,32 @@ function ImportDetailContent({
             </Card>
             <Card>
               <CardContent className="flex flex-wrap gap-2 py-4">
+                {requiresPublishedRevision && (
+                  <div className="mb-2 w-full rounded-lg border border-warning/30 bg-warning/5 p-3">
+                    <p className="text-sm font-medium">Mise à jour d’une semaine déjà publiée</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      La version précédente restera dans l’historique. Le Directeur doit confirmer la correction avec un motif; les séances déjà signées restent protégées.
+                    </p>
+                    {user?.role === "DIRECTEUR" ? (
+                      <div className="mt-3 max-w-xl">
+                        <Input
+                          label="Motif de la mise à jour"
+                          required
+                          minLength={5}
+                          maxLength={500}
+                          value={revisionReason}
+                          onChange={(event) => setRevisionReason(event.target.value)}
+                          placeholder="Ex. Le planning officiel reçu ajoute des cours le vendredi"
+                        />
+                        <p className="mt-1 text-xs text-muted-foreground">5 à 500 caractères. Ce motif sera conservé dans l’historique de révision.</p>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-xs font-medium text-warning">
+                        La revue peut être préparée ici, mais la confirmation doit être faite par le Directeur.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <Button
                   variant="outline"
                   onClick={() => void persistReview()}
@@ -658,7 +699,8 @@ function ImportDetailContent({
                 <Button
                   onClick={() => void confirmImport()}
                   isLoading={busy === "confirm"}
-                  disabled={Boolean(busy) || !reviewIsCurrent || !allModulesMapped}
+                  disabled={Boolean(busy) || !reviewIsCurrent || !allModulesMapped ||
+                    (requiresPublishedRevision && (user?.role !== "DIRECTEUR" || revisionReason.trim().length < 5))}
                 >
                   <Check className="h-4 w-4" />
                   Confirmer la programmation
