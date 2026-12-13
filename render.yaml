@@ -49,9 +49,9 @@ services:
           type: keyvalue
           property: connectionString
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
+        value: https://pedago-pilot.vercel.app
       - key: CSRF_TRUSTED_ORIGINS
-        sync: false
+        value: https://pedago-pilot.vercel.app
       - key: IMPORT_LLM_PROVIDER
         value: deepseek
       - key: DEEPSEEK_API_KEY
