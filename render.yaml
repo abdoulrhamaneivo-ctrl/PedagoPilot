@@ -5,7 +5,8 @@ services:
     name: pedoproject-queue
     plan: free
     region: ohio
-    maxmemoryPolicy: allkeys-lru
+    # Preserve queued tasks when the small free instance fills; writes fail instead.
+    maxmemoryPolicy: noeviction
     ipAllowList: []
 
   - type: web
