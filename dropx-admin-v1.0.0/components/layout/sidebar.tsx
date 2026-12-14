@@ -131,6 +131,7 @@ export function Sidebar() {
       items: group.items.filter((item) => {
         if (group.label === "Administration") return isAdmin;
         if (item.href === "/dashboard" || item.href === "/app/alertes") return true;
+        if (item.href === "/admin/rattrapages") return isAdmin || user?.role === "DIRECTEUR";
         if (item.href === "/app/planning") return user?.role === "DIRECTEUR";
         if (item.href === "/app/imports") return user?.role === "DIRECTEUR" || isAdmin;
         if (item.href === "/app/declarations") return user?.role === "DELEGUE";

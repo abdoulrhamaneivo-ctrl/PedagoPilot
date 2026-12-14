@@ -32,6 +32,9 @@ export function ImportsView() {
   const inputRef = useRef<HTMLInputElement>(null);
   const query = selectedClassId ? `?classe=${encodeURIComponent(selectedClassId)}` : "";
   const { data, loading, error, reload } = useApiResource<Page<ImportDocument>>(`imports/${query}`);
+  const pendingDirectorReview = (data?.results ?? []).filter((item) =>
+    ["READY_FOR_REVIEW", "NEEDS_REVIEW"].includes(item.etat),
+  );
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -73,6 +76,26 @@ export function ImportsView() {
           </Button>
         }
       />
+      {user?.role === "DIRECTEUR" && pendingDirectorReview.length > 0 && (
+        <Card className="mt-4 border-l-4 border-l-warning">
+          <CardContent className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="font-semibold">
+                {pendingDirectorReview.length} planning(s) en attente de votre confirmation
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Ouvrez une revue, vérifiez la classe, les séances, les modules et les enseignants, puis confirmez la programmation.
+              </p>
+            </div>
+            <Link
+              href={`/app/imports/${pendingDirectorReview[0].id}`}
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-600"
+            >
+              Ouvrir la prochaine revue <ArrowRight className="h-4 w-4" />
+            </Link>
+          </CardContent>
+        </Card>
+      )}
       <div className="mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
         <Card>
           <CardHeader>
@@ -197,7 +220,9 @@ export function ImportsView() {
             >
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">
-                  {item.identification || `Document ${item.id.slice(0, 8)}`}
+                  {user?.role === "DIRECTEUR" && ["READY_FOR_REVIEW", "NEEDS_REVIEW"].includes(item.etat)
+                    ? "Planning à vérifier et confirmer"
+                    : item.identification || `Document ${item.id.slice(0, 8)}`}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {new Date(item.created_at).toLocaleString("fr-FR")} ·{" "}
@@ -220,9 +245,13 @@ export function ImportsView() {
                         : "warning"
                   }
                 >
-                  {labels[item.etat] ?? item.etat}
+                  {user?.role === "DIRECTEUR" && ["READY_FOR_REVIEW", "NEEDS_REVIEW"].includes(item.etat)
+                    ? "À valider par vous"
+                    : labels[item.etat] ?? item.etat}
                 </Badge>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                {user?.role === "DIRECTEUR" && ["READY_FOR_REVIEW", "NEEDS_REVIEW"].includes(item.etat)
+                  ? <span className="text-xs font-semibold text-primary">Ouvrir et confirmer</span>
+                  : <ArrowRight className="h-4 w-4 text-muted-foreground" />}
               </span>
             </Link>
           ))}

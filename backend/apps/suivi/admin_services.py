@@ -1,4 +1,4 @@
-"""Audited platform-administrator backfill for historical official sessions."""
+"""Audited historical backfill for official sessions in authorized scopes."""
 
 from __future__ import annotations
 
@@ -53,12 +53,20 @@ class RattrapageValidationError(ValueError):
     """Raised when an administrative backfill violates its bounded input contract."""
 
 
-def _admin_scope(actor: Utilisateur) -> Scope:
-    if not actor.is_active or actor.role != Utilisateur.Role.ADMIN_PLATEFORME:
-        raise PolicyViolation("Seul un administrateur de la plateforme peut saisir le passé.")
+def _backfill_scope(actor: Utilisateur) -> Scope:
+    """Allow Admins globally and Directors only inside their active assignments."""
+    if not actor.is_active or actor.role not in {
+        Utilisateur.Role.ADMIN_PLATEFORME,
+        Utilisateur.Role.DIRECTEUR,
+    }:
+        raise PolicyViolation("Seul l’Admin ou le Directeur peut saisir le suivi historique.")
     scope = build_scope(actor)
-    if not scope.unrestricted:
+    if actor.role == Utilisateur.Role.ADMIN_PLATEFORME and not scope.unrestricted:
         raise PolicyViolation("Le périmètre administrateur n’est pas disponible.")
+    if actor.role == Utilisateur.Role.DIRECTEUR and not scope.has_access:
+        raise PolicyViolation(
+            "Le Directeur doit avoir une affectation active pour saisir le passé."
+        )
     return scope
 
 
@@ -96,7 +104,7 @@ def lister_seances_a_rattraper(
     inclure_saisies: bool = False,
 ) -> list[dict[str, object]]:
     """List pending sessions, optionally including admin backfills for audited correction."""
-    scope = _admin_scope(actor)
+    scope = _backfill_scope(actor)
     class_id = _uuid(classe_id, "classe_id")
     start_day, end_day = _period(du, au)
     classe = get_class(scope, class_id)
@@ -302,7 +310,7 @@ def enregistrer_rattrapage_historique(
     ip: str | None,
 ) -> RattrapageLot:
     """Record or append a correction for completed sessions without impersonating a delegate."""
-    scope = _admin_scope(actor)
+    scope = _backfill_scope(actor)
     class_id = _uuid(classe_id, "classe_id")
     idempotency_key = _uuid(cle_idempotence, "cle_idempotence")
     normalized, rectifications = _normalize_items(declarations)

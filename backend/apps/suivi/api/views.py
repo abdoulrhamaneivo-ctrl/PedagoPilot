@@ -329,12 +329,12 @@ class SeanceDeclarationHistoryView(APIView):
 
 
 class RattrapageCandidatesView(APIView):
-    """List published, completed sessions for an administrator's historical update."""
+    """List completed published sessions for an Admin or scoped Director."""
 
     permission_classes = (HasScopePermission,)
     throttle_classes = SUIVI_THROTTLE_CLASSES
     throttle_scope = "suivi_director"
-    required_roles = (Utilisateur.Role.ADMIN_PLATEFORME,)
+    required_roles = (Utilisateur.Role.ADMIN_PLATEFORME, Utilisateur.Role.DIRECTEUR)
 
     @extend_schema(
         operation_id="admin_rattrapage_candidates",
@@ -377,7 +377,7 @@ class RattrapageCreateView(APIView):
     permission_classes = (HasScopePermission,)
     throttle_classes = SUIVI_THROTTLE_CLASSES
     throttle_scope = "suivi_director"
-    required_roles = (Utilisateur.Role.ADMIN_PLATEFORME,)
+    required_roles = (Utilisateur.Role.ADMIN_PLATEFORME, Utilisateur.Role.DIRECTEUR)
 
     @extend_schema(
         operation_id="admin_rattrapage_create",

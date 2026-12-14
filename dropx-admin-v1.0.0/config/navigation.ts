@@ -28,6 +28,7 @@ export const navigation: NavGroup[] = [
       { title: "Déclarations", href: "/app/declarations", icon: CheckSquare },
       { title: "Historique des déclarations", href: "/app/historique", icon: FileText },
       { title: "Modules et progression", href: "/app/modules", icon: BookOpen },
+      { title: "Semaines précédentes", href: "/admin/rattrapages", icon: History },
     ],
   },
   {
@@ -46,7 +47,6 @@ export const navigation: NavGroup[] = [
       { title: "Référentiels", href: "/admin/referentiels", icon: BookOpen },
       { title: "Seuils d’alerte", href: "/admin/alertes", icon: Bell },
       { title: "Journal d’audit", href: "/admin/audit", icon: FileSearch },
-      { title: "Semaines précédentes", href: "/admin/rattrapages", icon: History },
     ],
   },
 ];

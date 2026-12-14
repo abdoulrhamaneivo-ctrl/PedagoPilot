@@ -190,6 +190,55 @@ def lot_payload(
 
 @pytest.mark.django_db
 @pytest.mark.integration
+def test_director_can_backfill_only_sessions_inside_assigned_classes() -> None:
+    env = session_fixture("director-backfill")
+    classe = env["classe"]
+    director = env["director"]
+    occurrence = env["occurrence"]
+    classe.annee_academique.est_courante = True
+    classe.annee_academique.save(update_fields=("est_courante",))
+
+    director_client = APIClient()
+    director_client.force_login(director)
+    query = {
+        "classe_id": str(classe.pk),
+        "du": occurrence.date.isoformat(),
+        "au": occurrence.date.isoformat(),
+    }
+    candidates = director_client.get("/api/v1/admin/rattrapages/disponibles/", query)
+
+    assert candidates.status_code == 200
+    assert any(
+        item["seance_id"] == str(occurrence.seance_id) for item in candidates.data["results"]
+    )
+
+    saved = director_client.post(
+        "/api/v1/admin/rattrapages/",
+        {
+            "classe_id": str(classe.pk),
+            "motif": "Relevé pédagogique vérifié par la Direction",
+            "cle_idempotence": str(uuid.uuid4()),
+            "declarations": [
+                {
+                    "seance_id": str(occurrence.seance_id),
+                    "statut": "EFFECTUE",
+                }
+            ],
+        },
+        format="json",
+    )
+
+    assert saved.status_code == 201
+    assert saved.data["cree_par_id"] == str(director.pk)
+    assert saved.data["rattrapages"][0]["seance_id"] == str(occurrence.seance_id)
+
+    delegate_client = env["client"]
+    denied = delegate_client.get("/api/v1/admin/rattrapages/disponibles/", query)
+    assert denied.status_code == 403
+
+
+@pytest.mark.django_db
+@pytest.mark.integration
 @pytest.mark.rule("RG-23")
 @pytest.mark.rule("RG-24")
 @pytest.mark.rule("RG-29")

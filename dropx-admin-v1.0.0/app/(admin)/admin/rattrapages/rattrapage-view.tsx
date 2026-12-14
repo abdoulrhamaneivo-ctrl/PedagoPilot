@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useSession } from "@/components/pedago/session-context";
 import { apiRequest, createUuid, messageForError } from "@/lib/api-client";
 import { formatMinutes, type Page } from "@/lib/pedago-types";
 
@@ -102,6 +103,7 @@ function statusLabel(status: string | null): string {
 }
 
 export function RattrapageView() {
+  const { user } = useSession();
   const today = useMemo(() => localDate(new Date()), []);
   const initialStart = useMemo(() => {
     const date = new Date(`${today}T12:00:00Z`);
@@ -130,9 +132,13 @@ export function RattrapageView() {
     let active = true;
     async function loadInitialData() {
       try {
-        const response = await apiRequest<Page<AdminClass>>("admin/classes/?page_size=100");
+        const classEndpoint = user?.role === "ADMIN_PLATEFORME"
+          ? "admin/classes/?page_size=100&est_active=true"
+          : "referentiel/classes/?page_size=100";
+        const response = await apiRequest<Page<AdminClass> | AdminClass[]>(classEndpoint);
         if (!active) return;
-        const activeClasses = response.results.filter((item) => item.est_active);
+        const classRows = Array.isArray(response) ? response : response.results;
+        const activeClasses = classRows.filter((item) => item.est_active);
         setClasses(activeClasses);
         const params = new URLSearchParams(window.location.search);
         const requestedStart = params.get("du") ?? initialStart;
@@ -166,7 +172,7 @@ export function RattrapageView() {
     return () => {
       active = false;
     };
-  }, [initialStart, today]);
+  }, [initialStart, today, user?.role]);
 
   const loadRows = useCallback(async (
     requestedPage: number,
@@ -298,7 +304,7 @@ export function RattrapageView() {
         description="Mettez à jour le suivi de séances passées à partir du planning officiel publié."
         actions={
           <Badge variant="outline" className="gap-1.5 px-3 py-1.5">
-            <History className="h-3.5 w-3.5" /> Saisie administrative auditée
+            <History className="h-3.5 w-3.5" /> Saisie historique auditée
           </Badge>
         }
       />
@@ -309,7 +315,7 @@ export function RattrapageView() {
           <div className="space-y-1 text-sm">
             <p className="font-semibold">Les reprises sont distinctes des signatures.</p>
             <p className="text-muted-foreground">
-              Seules les séances déjà terminées du planning publié courant sont proposées. Une séance déjà signée par le Délégué reste verrouillée. Chaque saisie et correction est attribuée à l’Admin et inscrite au journal d’audit.
+              Seules les séances déjà terminées du planning publié de l’année en cours sont proposées. Une séance déjà signée par le Délégué reste verrouillée. Chaque saisie et correction est attribuée à votre compte et inscrite au journal d’audit. Le Directeur ne peut agir que sur les classes de son affectation.
             </p>
           </div>
         </CardContent>
@@ -425,7 +431,7 @@ export function RattrapageView() {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold">{row.module}</h3>
                       <Badge variant={signed ? "secondary" : correction ? "outline" : "default"}>
-                        {signed ? "Signée par le Délégué" : correction ? "Reprise admin · révision possible" : statusLabel(row.statut)}
+                        {signed ? "Signée par le Délégué" : correction ? "Reprise saisie · correction possible" : statusLabel(row.statut)}
                       </Badge>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import traceback
 from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
@@ -13,6 +14,15 @@ from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 logger = logging.getLogger(__name__)
+
+
+def _safe_stack_summary(exc: Exception) -> str:
+    """Log code locations for unexpected failures without logging values or SQL."""
+    frames = traceback.extract_tb(exc.__traceback__)[-8:]
+    return " > ".join(
+        f"{frame.filename.rsplit('/', maxsplit=1)[-1]}:{frame.lineno}:{frame.name}"
+        for frame in frames
+    )
 
 _SAFE_MESSAGES: dict[int, str] = {
     400: "The request is invalid.",
@@ -75,13 +85,12 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response:
         data: Any = None
         # Do not log `str(exc)` or traceback data here; these can contain input.
         logger.error(
-            "Unhandled API exception",
-            extra={
-                "exception_type": type(exc).__name__,
-                "request_id": request_id,
-                "request_method": getattr(request, "method", ""),
-                "request_path": getattr(request, "path", ""),
-            },
+            "Unhandled API exception request_id=%s exception_type=%s method=%s path=%s stack=%s",
+            request_id,
+            type(exc).__name__,
+            getattr(request, "method", ""),
+            getattr(request, "path", ""),
+            _safe_stack_summary(exc),
         )
         headers: dict[str, str] = {}
     else:
