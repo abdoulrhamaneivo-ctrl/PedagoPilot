@@ -459,6 +459,16 @@ def marquer_alerte_lue(actor: Utilisateur, alerte_id: UUID) -> Alerte:
     return alerte
 
 
+@transaction.atomic
+def marquer_toutes_alertes_lues(actor: Utilisateur) -> int:
+    """Mark all unread alerts owned by the active actor, without crossing scope."""
+    if not actor.is_active:
+        raise Http404
+    return lister_alertes(actor).filter(lue_le__isnull=True).update(
+        lue_le=timezone.now().astimezone(UTC)
+    )
+
+
 def _mark_outbox_configuration_missing(delivery_id: UUID) -> None:
     with transaction.atomic():
         try:

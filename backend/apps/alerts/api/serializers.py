@@ -120,9 +120,14 @@ class AlertResponseSerializer(serializers.ModelSerializer[Alerte]):
 
 class PaginatedAlertsResponseSerializer(serializers.Serializer[Any]):
     count = serializers.IntegerField()
+    unread_count = serializers.IntegerField(min_value=0)
     next = serializers.URLField(allow_null=True)
     previous = serializers.URLField(allow_null=True)
     results = AlertResponseSerializer(many=True)
+
+
+class AlertMarkAllReadResponseSerializer(serializers.Serializer[Any]):
+    modifiees = serializers.IntegerField(min_value=0)
 
 
 class AlertThresholdRequestSerializer(serializers.Serializer[Any]):

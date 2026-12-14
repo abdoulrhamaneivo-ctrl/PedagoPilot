@@ -5,10 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { apiRequest, messageForError } from "@/lib/api-client";
-import { formatMinutes, type Alert, type Page } from "@/lib/pedago-types";
+import { formatMinutes, type AlertPage } from "@/lib/pedago-types";
 import { useApiResource } from "@/lib/use-api-resource";
 import { AlertTriangle, Bell, Check, CheckCheck, CircleAlert, Clock3, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 const knownTypes: Record<string, string> = {
   IMPORT_A_VERIFIER: "Import à vérifier",
@@ -51,11 +52,12 @@ function payloadDescription(payload: Record<string, unknown>): string {
 }
 
 export function AlertsView() {
-  const { data, loading, error, reload } = useApiResource<Page<Alert>>("alertes/?page_size=100");
+  const { data, loading, error, reload } = useApiResource<AlertPage>("alertes/?page_size=100");
   const [busyId, setBusyId] = useState("");
+  const [markingAll, setMarkingAll] = useState(false);
   const [actionError, setActionError] = useState("");
   const alerts = data?.results ?? [];
-  const unread = alerts.filter((item) => !item.lue_le).length;
+  const unread = data?.unread_count ?? alerts.filter((item) => !item.lue_le).length;
 
   async function markRead(id: string) {
     setBusyId(id);
@@ -64,6 +66,7 @@ export function AlertsView() {
       await apiRequest(`alertes/${id}/lue/`, { method: "PATCH", body: JSON.stringify({}) });
       reload();
       window.dispatchEvent(new Event("pedago:alerts-updated"));
+      toast.success("Alerte marquée comme lue.");
     } catch (cause) {
       setActionError(messageForError(cause));
     } finally {
@@ -71,10 +74,48 @@ export function AlertsView() {
     }
   }
 
+  async function markAllRead() {
+    setMarkingAll(true);
+    setActionError("");
+    try {
+      const result = await apiRequest<{ modifiees: number }>("alertes/toutes/lues/", {
+        method: "PATCH",
+        body: JSON.stringify({}),
+      });
+      reload();
+      window.dispatchEvent(new Event("pedago:alerts-updated"));
+      toast.success(
+        result.modifiees === 0
+          ? "Toutes les alertes sont déjà lues."
+          : `${result.modifiees} alerte${result.modifiees > 1 ? "s" : ""} marquée${result.modifiees > 1 ? "s" : ""} comme lue${result.modifiees > 1 ? "s" : ""}.`,
+      );
+    } catch (cause) {
+      setActionError(messageForError(cause));
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
   return (
     <>
-      <PageHeader title="Alertes" description="Les points de vigilance de votre périmètre, avec leur état de lecture." actions={<Button variant="outline" size="sm" onClick={reload}><RefreshCw className="h-3.5 w-3.5" />Actualiser</Button>} />
-      <div className="mt-5 grid gap-3 sm:grid-cols-3"><Count icon={Bell} label="Total affiché" value={loading ? "…" : String(alerts.length)} /><Count icon={CircleAlert} label="Non lues" value={loading ? "…" : String(unread)} warn={unread > 0} /><Count icon={CheckCheck} label="Déjà lues" value={loading ? "…" : String(alerts.length - unread)} /></div>
+      <PageHeader
+        title="Alertes"
+        description="Les points de vigilance de votre périmètre, avec leur état de lecture."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {unread > 0 && (
+              <Button variant="outline" size="sm" onClick={() => void markAllRead()} disabled={markingAll || busyId !== ""}>
+                <CheckCheck className="h-3.5 w-3.5" />
+                {markingAll ? "Mise à jour…" : "Tout marquer comme lu"}
+              </Button>
+            )}
+            <Button variant="outline" size="sm" onClick={reload}>
+              <RefreshCw className="h-3.5 w-3.5" />Actualiser
+            </Button>
+          </div>
+        }
+      />
+      <div className="mt-5 grid gap-3 sm:grid-cols-3"><Count icon={Bell} label="Total des alertes" value={loading ? "…" : String(data?.count ?? alerts.length)} /><Count icon={CircleAlert} label="Non lues" value={loading ? "…" : String(unread)} warn={unread > 0} /><Count icon={CheckCheck} label="Déjà lues" value={loading ? "…" : String(Math.max(0, (data?.count ?? alerts.length) - unread))} /></div>
       {error && <div role="alert" className="mt-4 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive">{error}</div>}
       {actionError && <div role="alert" className="mt-3 rounded-lg border border-destructive/25 bg-destructive/5 p-3 text-sm text-destructive">{actionError}</div>}
       <div className="mt-4 space-y-2.5">
@@ -86,7 +127,7 @@ export function AlertsView() {
           const variant = urgentTypes.has(alert.type) ? "destructive" : positiveTypes.has(alert.type) ? "success" : "warning";
           const accent = alert.lue_le ? "border-l-border bg-card" : urgentTypes.has(alert.type) ? "border-l-destructive bg-destructive/[0.035]" : positiveTypes.has(alert.type) ? "border-l-success bg-success/[0.035]" : "border-l-warning bg-warning/[0.035]";
           const iconTone = alert.lue_le ? "bg-muted text-muted-foreground" : urgentTypes.has(alert.type) ? "bg-destructive/10 text-destructive" : positiveTypes.has(alert.type) ? "bg-success/10 text-success" : "bg-warning/10 text-warning";
-          return <Card key={alert.id} className={`border-l-[3px] transition-colors duration-150 ${accent}`}><CardContent className="flex items-start gap-3 py-4"><span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconTone}`}><AlertTriangle className="h-4 w-4" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold">{title}</h2><Badge variant={alert.lue_le ? "secondary" : variant}>{alert.lue_le ? "Lue" : urgentTypes.has(alert.type) ? "Action requise" : positiveTypes.has(alert.type) ? "Information" : "À consulter"}</Badge>{alert.module_intitule && <Badge variant="outline">{alert.module_intitule}</Badge>}</div>{description && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{description}</p>}<p className="mt-2 flex items-center gap-1 text-2xs text-muted-foreground"><Clock3 className="h-3 w-3" />{new Date(alert.cree_le).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</p></div>{!alert.lue_le && <Button size="sm" variant="outline" onClick={() => void markRead(alert.id)} disabled={busyId === alert.id} aria-label={`Marquer comme lue : ${title}`}><Check className="h-3.5 w-3.5" /><span className="hidden sm:inline">Marquer lue</span></Button>}</CardContent></Card>;
+          return <Card key={alert.id} className={`border-l-[3px] transition-colors duration-150 ${accent}`}><CardContent className="flex items-start gap-3 py-4"><span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${iconTone}`}><AlertTriangle className="h-4 w-4" /></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h2 className="text-sm font-semibold">{title}</h2><Badge variant={alert.lue_le ? "secondary" : variant}>{alert.lue_le ? "Lue" : urgentTypes.has(alert.type) ? "Action requise" : positiveTypes.has(alert.type) ? "Information" : "À consulter"}</Badge>{alert.module_intitule && <Badge variant="outline">{alert.module_intitule}</Badge>}</div>{description && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{description}</p>}<p className="mt-2 flex items-center gap-1 text-2xs text-muted-foreground"><Clock3 className="h-3 w-3" />{new Date(alert.cree_le).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" })}</p></div>{!alert.lue_le && <Button size="sm" variant="outline" onClick={() => void markRead(alert.id)} disabled={busyId === alert.id || markingAll} aria-label={`Marquer comme lue : ${title}`}><Check className="h-3.5 w-3.5" /><span className="hidden sm:inline">Marquer lue</span></Button>}</CardContent></Card>;
         })}
       </div>
     </>

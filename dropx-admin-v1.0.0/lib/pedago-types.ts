@@ -148,6 +148,8 @@ export type Alert = {
   lue_le: string | null;
 };
 
+export type AlertPage = Page<Alert> & { unread_count: number };
+
 export function formatMinutes(minutes: number): string {
   const safe = Math.max(0, Math.round(minutes));
   const hours = Math.floor(safe / 60);

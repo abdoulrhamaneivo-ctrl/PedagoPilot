@@ -15,8 +15,7 @@ import {
 } from "lucide-react";
 import { UserMenu } from "./user-menu";
 import { useSession } from "@/components/pedago/session-context";
-import { useApiResource } from "@/lib/use-api-resource";
-import type { Alert, Page } from "@/lib/pedago-types";
+import { useAlertsUnread } from "@/components/pedago/alerts-unread-context";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -27,14 +26,7 @@ export function Header() {
   const { isCollapsed } = useAppSelector((state) => state.sidebar);
   const { resolvedTheme, setTheme } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
-  const { data: alerts, reload: reloadAlerts } = useApiResource<Page<Alert>>("alertes/?page_size=100");
-  const unreadAlerts = alerts?.results.filter((item) => !item.lue_le).length ?? 0;
-
-  useEffect(() => {
-    const refresh = () => reloadAlerts();
-    window.addEventListener("pedago:alerts-updated", refresh);
-    return () => window.removeEventListener("pedago:alerts-updated", refresh);
-  }, [reloadAlerts]);
+  const { unreadCount: unreadAlerts } = useAlertsUnread();
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

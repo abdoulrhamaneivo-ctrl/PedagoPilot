@@ -157,6 +157,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
+  /api/v1/admin/affectations/{assignment_id}/reopen/:
+    post:
+      operationId: admin_affectation_reopen
+      description: Undo an assignment end made today and retain the audit event.
+      parameters:
+      - in: path
+        name: assignment_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
   /api/v1/admin/alertes/seuils/:
     get:
       operationId: admin_alert_thresholds_read
@@ -1456,6 +1508,143 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
+  /api/v1/admin/rattrapages/:
+    post:
+      operationId: admin_rattrapage_create
+      description: Create an audited historical batch distinct from Délégué signatures.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RattrapageBatchRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RattrapageBatchRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RattrapageBatchRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RattrapageBatchResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/admin/rattrapages/disponibles/:
+    get:
+      operationId: admin_rattrapage_candidates
+      description: List completed published sessions for an Admin or scoped Director.
+      parameters:
+      - in: query
+        name: au
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: classe_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: du
+        schema:
+          type: string
+          format: date
+        required: true
+      - in: query
+        name: inclure_saisies
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RattrapageCandidatePageResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
   /api/v1/admin/referentiels/{entity}/{entity_id}/archive/:
     patch:
       operationId: admin_referentiel_archive
@@ -1553,7 +1742,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UserSummary'
+                $ref: '#/components/schemas/CreateUserResponse'
           description: ''
         '400':
           content:
@@ -1660,6 +1849,99 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
+  /api/v1/admin/utilisateurs/{user_id}/reactivate/:
+    post:
+      operationId: admin_utilisateur_reactivate
+      description: Reactivate a platform account while preserving its ended assignments.
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserSummary'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/admin/utilisateurs/{user_id}/reset-password/:
+    post:
+      operationId: admin_utilisateur_reset_password
+      description: Reset a user's password; return the temporary credential once to
+        the admin.
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminPasswordResetResponse'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
   /api/v1/alertes/:
     get:
       operationId: alertes_list
@@ -1761,7 +2043,91 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
+  /api/v1/alertes/toutes/lues/:
+    patch:
+      operationId: alertes_mark_all_read
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertMarkAllReadResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
   /api/v1/assistant/conversations/:
+    get:
+      operationId: assistant_conversation_list
+      description: List the authenticated actor's recent conversations for one visible
+        class.
+      parameters:
+      - in: query
+        name: classe_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ConversationSummary'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+      x-required-roles:
+      - DIRECTEUR
+      - DELEGUE
+      x-scope-enforced: true
     post:
       operationId: assistant_conversation_create
       description: Create a private web-assistant conversation for the authenticated
@@ -1811,6 +2177,52 @@ paths:
       - DELEGUE
       x-scope-enforced: true
       x-strict-request-fields: true
+  /api/v1/assistant/conversations/{conversation_id}/:
+    get:
+      operationId: assistant_conversation_read
+      description: Read the authenticated owner's recent user-visible transcript.
+        Tool arguments and raw tool results are never returned; revoked historical
+        class scopes hide the chat.
+      parameters:
+      - in: path
+        name: conversation_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantHistory'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+      x-required-roles:
+      - DIRECTEUR
+      - DELEGUE
+      x-scope-enforced: true
   /api/v1/assistant/conversations/{conversation_id}/messages/:
     post:
       operationId: assistant_message_create
@@ -1994,6 +2406,132 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
         '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/auth/password/change/:
+    post:
+      operationId: api_v1_auth_password_change_create
+      description: Require the current password when replacing a password in a live
+        session.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordUpdateResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/auth/password/reset/:
+    post:
+      operationId: api_v1_auth_password_reset_create
+      description: Send a reset link without revealing whether an account exists.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      - {}
+      responses:
+        '202':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/auth/password/reset/confirm/:
+    post:
+      operationId: api_v1_auth_password_reset_confirm_create
+      description: Apply a one-time reset token and invalidate all old password sessions.
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+        required: true
+      security:
+      - sessionAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordUpdateResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '429':
           content:
             application/json:
               schema:
@@ -2830,6 +3368,221 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
+  /api/v1/examens/:
+    get:
+      operationId: examens_list
+      parameters:
+      - in: query
+        name: au
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: classe
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: query
+        name: du
+        schema:
+          type: string
+          format: date
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExamEventResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+    post:
+      operationId: examens_planifier
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleExamRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ScheduleExamRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ScheduleExamRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamEventResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '422':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/examens/{exam_id}/annuler/:
+    post:
+      operationId: examens_annuler
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamCancelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExamCancelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExamCancelRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamEventResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+  /api/v1/examens/{exam_id}/composer/:
+    post:
+      operationId: examens_marquer_compose
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+          format: uuid
+        required: true
+      - in: path
+        name: exam_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamActionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ExamActionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ExamActionRequest'
+        required: true
+      security:
+      - sessionAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamEventResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
   /api/v1/imports/:
     get:
       operationId: imports_list
@@ -2992,6 +3745,17 @@ paths:
         required: true
       tags:
       - api
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportConfirmationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ImportConfirmationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ImportConfirmationRequest'
       security:
       - sessionAuth: []
       responses:
@@ -3386,7 +4150,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ModuleProgressionResponse'
+                $ref: '#/components/schemas/ModuleDetailResponse'
           description: ''
         '401':
           content:
@@ -4112,6 +4876,58 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
           description: ''
   /api/v1/reports/:
+    get:
+      operationId: reports_list
+      description: List at most 50 private reports created by the authenticated actor
+        whose full class scope is still authorized. An optional class filter narrows
+        the history.
+      parameters:
+      - in: query
+        name: classe_id
+        schema:
+          type: string
+          format: uuid
+      tags:
+      - api
+      security:
+      - sessionAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RapportResponse'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+          description: ''
+      x-required-roles:
+      - DIRECTEUR
+      - DELEGUE
+      x-scope-enforced: true
     post:
       operationId: reports_create
       description: Create a scoped private export. Requests covering more than 2,000
@@ -4485,6 +5301,8 @@ paths:
 
         Dependency checks belong in container health checks so this public endpoint
         never leaks infrastructure names, connection strings, or exception details.
+        It is intentionally exempt from DRF throttles because Render probes it every
+        few seconds and the anonymous API limit would otherwise mark the service down.
       tags:
       - health
       security:
@@ -4515,6 +5333,28 @@ components:
       description: |-
         * `USER` - User
         * `SYSTEM` - System
+    AdminPasswordResetResponse:
+      type: object
+      description: One-time password returned only to an authenticated platform admin.
+      properties:
+        detail:
+          type: string
+        mot_de_passe_provisoire:
+          type: string
+        changement_requis:
+          type: boolean
+      required:
+      - changement_requis
+      - detail
+      - mot_de_passe_provisoire
+    AlertMarkAllReadResponse:
+      type: object
+      properties:
+        modifiees:
+          type: integer
+          minimum: 0
+      required:
+      - modifiees
     AlertResponse:
       type: object
       properties:
@@ -4704,7 +5544,7 @@ components:
           readOnly: true
         role:
           allOf:
-          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/Role193Enum'
           readOnly: true
         classe_id:
           type: string
@@ -4739,6 +5579,70 @@ components:
       - institution_id
       - role
       - utilisateur_id
+    AssistantHistory:
+      type: object
+      description: Owner-scoped transcript response with no tool arguments or raw
+        tool data.
+      properties:
+        id:
+          type: string
+          format: uuid
+        canal:
+          type: string
+        cree_le:
+          type: string
+          format: date-time
+        modifie_le:
+          type: string
+          format: date-time
+        classe_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistantHistoryMessage'
+      required:
+      - canal
+      - classe_ids
+      - cree_le
+      - id
+      - messages
+      - modifie_le
+    AssistantHistoryMessage:
+      type: object
+      description: Only user-visible messages; internal tool payloads are never serialized.
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          $ref: '#/components/schemas/AssistantHistoryMessageRoleEnum'
+        contenu:
+          type: string
+        cree_le:
+          type: string
+          format: date-time
+        sources:
+          type: array
+          items:
+            type: string
+      required:
+      - contenu
+      - cree_le
+      - id
+      - role
+      - sources
+    AssistantHistoryMessageRoleEnum:
+      enum:
+      - user
+      - assistant
+      type: string
+      description: |-
+        * `user` - user
+        * `assistant` - assistant
     AssistantMessageCreate:
       type: object
       description: Validate one bounded natural-language question.
@@ -4884,6 +5788,21 @@ components:
       - jours_sans_cours
       - semestre
       - updated_at
+    ChangePasswordRequest:
+      type: object
+      description: Current and replacement credentials for a signed-in account.
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+          maxLength: 1024
+        new_password:
+          type: string
+          writeOnly: true
+          maxLength: 1024
+      required:
+      - current_password
+      - new_password
     ClasseActivationRequest:
       type: object
       description: Explicit state change and effective date for a class.
@@ -5014,6 +5933,36 @@ components:
       - WEB
       type: string
       description: '* `WEB` - Application web'
+    ConversationSummary:
+      type: object
+      description: Private conversation metadata for its owner and one authorized
+        class.
+      properties:
+        id:
+          type: string
+          format: uuid
+        canal:
+          type: string
+        cree_le:
+          type: string
+          format: date-time
+        modifie_le:
+          type: string
+          format: date-time
+        classe_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        titre:
+          type: string
+      required:
+      - canal
+      - classe_ids
+      - cree_le
+      - id
+      - modifie_le
+      - titre
     CreateAssignmentRequest:
       type: object
       description: Fields accepted when assigning an account to a domain scope.
@@ -5022,7 +5971,7 @@ components:
           type: string
           format: uuid
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/Role193Enum'
         date_debut:
           type: string
           format: date
@@ -5062,7 +6011,7 @@ components:
           default: ''
           maxLength: 32
         role:
-          $ref: '#/components/schemas/RoleEnum'
+          $ref: '#/components/schemas/Role193Enum'
         password:
           type: string
           writeOnly: true
@@ -5072,6 +6021,16 @@ components:
       - nom
       - password
       - role
+    CreateUserResponse:
+      type: object
+      properties:
+        utilisateur:
+          $ref: '#/components/schemas/UserSummary'
+        lien_initial_envoye:
+          type: boolean
+      required:
+      - lien_initial_envoye
+      - utilisateur
     CsrfTokenResponse:
       type: object
       description: Token that browser clients send in the ``X-CSRFToken`` request
@@ -5919,6 +6878,115 @@ components:
       - details
       - message
       - request_id
+    ExamActionRequest:
+      type: object
+      description: Reject unknown body fields instead of silently dropping them.
+      properties:
+        reauth_token:
+          type: string
+          writeOnly: true
+          maxLength: 2048
+      required:
+      - reauth_token
+    ExamCancelRequest:
+      type: object
+      description: Reject unknown body fields instead of silently dropping them.
+      properties:
+        reauth_token:
+          type: string
+          writeOnly: true
+          maxLength: 2048
+        motif:
+          type: string
+          maxLength: 500
+      required:
+      - motif
+      - reauth_token
+    ExamEventResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        examen_id:
+          type: string
+          format: uuid
+          readOnly: true
+        classe_id:
+          type: string
+          format: uuid
+          readOnly: true
+        classe_nom:
+          type: string
+          readOnly: true
+        module_id:
+          type: string
+          format: uuid
+          readOnly: true
+        module_nom:
+          type: string
+          readOnly: true
+        module_statut:
+          type: string
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/ExamEventResponseTypeEnum'
+          readOnly: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+        heure_debut:
+          type: string
+          format: time
+          readOnly: true
+        heure_fin:
+          type: string
+          format: time
+          readOnly: true
+        lieu:
+          type: string
+          readOnly: true
+        motif:
+          type: string
+          readOnly: true
+        acteur_nom:
+          type: string
+          readOnly: true
+        le:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - acteur_nom
+      - classe_id
+      - classe_nom
+      - date
+      - examen_id
+      - heure_debut
+      - heure_fin
+      - id
+      - le
+      - lieu
+      - module_id
+      - module_nom
+      - module_statut
+      - motif
+      - type
+    ExamEventResponseTypeEnum:
+      enum:
+      - PROGRAMME
+      - REPROGRAMME
+      - COMPOSE
+      - ANNULE
+      type: string
+      description: |-
+        * `PROGRAMME` - Examen programmé
+        * `REPROGRAMME` - Examen reprogrammé
+        * `COMPOSE` - Examen composé
+        * `ANNULE` - Examen annulé
     FiliereRequest:
       type: object
       description: Fields accepted to create or edit a study track.
@@ -5989,7 +7057,7 @@ components:
           readOnly: true
         type:
           allOf:
-          - $ref: '#/components/schemas/FinModuleResponseTypeEnum'
+          - $ref: '#/components/schemas/Type94bEnum'
           readOnly: true
         heures_effectuees_min:
           type: integer
@@ -6013,18 +7081,6 @@ components:
       - le
       - module_id
       - type
-    FinModuleResponseTypeEnum:
-      enum:
-      - FIN_NORMALE
-      - FIN_ANTICIPEE
-      - REOUVERTURE
-      - REOUVERTURE_AUTO
-      type: string
-      description: |-
-        * `FIN_NORMALE` - Fin normale
-        * `FIN_ANTICIPEE` - Fin anticipée
-        * `REOUVERTURE` - Réouverture manuelle
-        * `REOUVERTURE_AUTO` - Réouverture automatique
     FormatEnum:
       enum:
       - PDF
@@ -6057,6 +7113,14 @@ components:
         * `CERTAIN` - Certain
         * `AMBIGU` - Ambigu
         * `INCONNU` - Inconnu ou contradictoire
+    ImportConfirmationRequest:
+      type: object
+      description: Optional audited reason supplied when replacing a published week.
+      properties:
+        motif_revision:
+          type: string
+          maxLength: 500
+          minLength: 5
     ImportConfirmationResponse:
       type: object
       properties:
@@ -6379,6 +7443,133 @@ components:
       - id
       - module_id
       - texte_normalise
+    ModuleDetailResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        classe_id:
+          type: string
+          format: uuid
+        semestre:
+          type: integer
+        code:
+          type: string
+        intitule_officiel:
+          type: string
+        volume_minutes:
+          type: integer
+        statut:
+          type: string
+        date_debut:
+          type: string
+          format: date
+          nullable: true
+        date_cloture:
+          type: string
+          format: date
+          nullable: true
+        heures_effectuees_min:
+          type: integer
+        heures_restantes_min:
+          type: integer
+        depassement_min:
+          type: integer
+        taux_effectue:
+          type: number
+          format: double
+          maximum: 100000000000000
+          minimum: -100000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        heures_echues_programmees_min:
+          type: integer
+        ecart_effectue_vs_echu_min:
+          type: integer
+        capacite_future_min:
+          type: integer
+        heures_non_dispensees_min_par_statut:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        dernier_examen_type:
+          type: string
+          nullable: true
+        dernier_examen_date:
+          type: string
+          format: date
+          nullable: true
+        seances_programmees:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleScheduleEntry'
+        historique_programmation:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleScheduleEntry'
+        evenements_fin:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleEventHistory'
+      required:
+      - capacite_future_min
+      - classe_id
+      - code
+      - date_cloture
+      - date_debut
+      - depassement_min
+      - ecart_effectue_vs_echu_min
+      - evenements_fin
+      - heures_echues_programmees_min
+      - heures_effectuees_min
+      - heures_non_dispensees_min_par_statut
+      - heures_restantes_min
+      - historique_programmation
+      - id
+      - intitule_officiel
+      - seances_programmees
+      - semestre
+      - statut
+      - taux_effectue
+      - volume_minutes
+    ModuleEventHistory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/Type94bEnum'
+          readOnly: true
+        observation_ou_justification:
+          type: string
+          readOnly: true
+        heures_effectuees_min:
+          type: integer
+          readOnly: true
+        heures_restantes_min:
+          type: integer
+          readOnly: true
+        acteur_type:
+          allOf:
+          - $ref: '#/components/schemas/ActeurTypeEnum'
+          readOnly: true
+        le:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - acteur_type
+      - heures_effectuees_min
+      - heures_restantes_min
+      - id
+      - le
+      - observation_ou_justification
+      - type
     ModuleProgressionResponse:
       type: object
       properties:
@@ -6430,6 +7621,13 @@ components:
           additionalProperties:
             type: integer
             minimum: 0
+        dernier_examen_type:
+          type: string
+          nullable: true
+        dernier_examen_date:
+          type: string
+          format: date
+          nullable: true
       required:
       - capacite_future_min
       - classe_id
@@ -6555,6 +7753,58 @@ components:
       - statut
       - updated_at
       - volume_minutes
+    ModuleScheduleEntry:
+      type: object
+      description: A published lesson occurrence, including the schedule revision
+        that owns it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        heure_debut:
+          type: string
+          format: time
+        heure_fin:
+          type: string
+          format: time
+        duree_minutes:
+          type: integer
+        numero_semaine:
+          type: integer
+        numero_version:
+          type: integer
+        statut_version:
+          type: string
+        intitule_source:
+          type: string
+        enseignant_source:
+          type: string
+        enseignant_nom:
+          type: string
+          nullable: true
+        est_version_courante:
+          type: boolean
+          readOnly: true
+        statut_declaration:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - date
+      - duree_minutes
+      - enseignant_source
+      - est_version_courante
+      - heure_debut
+      - heure_fin
+      - id
+      - intitule_source
+      - numero_semaine
+      - numero_version
+      - statut_declaration
+      - statut_version
     ModuleStatutEnum:
       enum:
       - NON_COMMENCE
@@ -6591,6 +7841,9 @@ components:
       properties:
         count:
           type: integer
+        unread_count:
+          type: integer
+          minimum: 0
         next:
           type: string
           format: uri
@@ -6608,6 +7861,7 @@ components:
       - next
       - previous
       - results
+      - unread_count
     PaginatedAnnees:
       type: object
       properties:
@@ -6852,6 +8106,51 @@ components:
       - next
       - previous
       - results
+    PasswordResetConfirm:
+      type: object
+      description: Single-use token and new password from a reset link.
+      properties:
+        uid:
+          type: string
+          maxLength: 64
+        token:
+          type: string
+          maxLength: 128
+        new_password:
+          type: string
+          writeOnly: true
+          maxLength: 1024
+      required:
+      - new_password
+      - token
+      - uid
+    PasswordResetRequest:
+      type: object
+      description: Email address for a non-enumerating password reset request.
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+    PasswordResetResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+        email_configured:
+          type: boolean
+      required:
+      - detail
+      - email_configured
+    PasswordUpdateResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
     PatchedAlertThresholdRequest:
       type: object
       properties:
@@ -7304,6 +8603,193 @@ components:
         * `TERMINE` - Terminé
         * `ECHEC` - Échec
         * `EXPIRE` - Expiré
+    RattrapageBatchRequest:
+      type: object
+      description: Admin batch with a required provenance note and an idempotency
+        key.
+      properties:
+        classe_id:
+          type: string
+          format: uuid
+        motif:
+          type: string
+          maxLength: 1000
+          minLength: 10
+        declarations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RattrapageItemRequest'
+        cle_idempotence:
+          type: string
+          format: uuid
+      required:
+      - classe_id
+      - cle_idempotence
+      - declarations
+      - motif
+    RattrapageBatchResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        classe_id:
+          type: string
+          format: uuid
+        cree_par_id:
+          type: string
+          format: uuid
+        cree_le:
+          type: string
+          format: date-time
+        motif:
+          type: string
+        rattrapages:
+          type: array
+          items:
+            $ref: '#/components/schemas/RattrapageEntryResponse'
+      required:
+      - classe_id
+      - cree_le
+      - cree_par_id
+      - id
+      - motif
+      - rattrapages
+    RattrapageCandidatePageResponse:
+      type: object
+      description: Paginated envelope returned by the historical-session candidate
+        endpoint.
+      properties:
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/RattrapageCandidateResponse'
+      required:
+      - count
+      - next
+      - previous
+      - results
+    RattrapageCandidateResponse:
+      type: object
+      properties:
+        seance_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        heure_debut:
+          type: string
+          format: time
+        heure_fin:
+          type: string
+          format: time
+        duree_minutes:
+          type: integer
+        numero_semaine:
+          type: integer
+        module:
+          type: string
+        enseignant:
+          type: string
+        statut:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DeclarationStatutEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        origine:
+          type: string
+        rattrapage_id:
+          type: string
+          format: uuid
+          nullable: true
+        cree_le:
+          type: string
+          format: date-time
+          nullable: true
+        acteur:
+          type: string
+        observation:
+          type: string
+        peut_saisir:
+          type: boolean
+      required:
+      - acteur
+      - cree_le
+      - date
+      - duree_minutes
+      - enseignant
+      - heure_debut
+      - heure_fin
+      - module
+      - numero_semaine
+      - observation
+      - origine
+      - peut_saisir
+      - rattrapage_id
+      - seance_id
+      - statut
+    RattrapageEntryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        seance_id:
+          type: string
+          format: uuid
+        statut:
+          $ref: '#/components/schemas/DeclarationStatutEnum'
+        observation:
+          type: string
+        version:
+          type: integer
+        est_courante:
+          type: boolean
+        rectifie_rattrapage_id:
+          type: string
+          format: uuid
+          nullable: true
+        motif_rectification:
+          type: string
+      required:
+      - est_courante
+      - id
+      - motif_rectification
+      - observation
+      - rectifie_rattrapage_id
+      - seance_id
+      - statut
+      - version
+    RattrapageItemRequest:
+      type: object
+      description: One past-session status, optionally linked to an immutable correction.
+      properties:
+        seance_id:
+          type: string
+          format: uuid
+        statut:
+          $ref: '#/components/schemas/DeclarationStatutEnum'
+        observation:
+          type: string
+          maxLength: 1000
+        rectifie_rattrapage_id:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - seance_id
+      - statut
     ReauthRequest:
       type: object
       description: Current password used to mint a short-lived signature token.
@@ -7441,7 +8927,7 @@ components:
       description: |-
         * `REGULIERE` - REGULIERE
         * `RATTRAPAGE` - RATTRAPAGE
-    RoleEnum:
+    Role193Enum:
       enum:
       - DIRECTEUR
       - DELEGUE
@@ -7451,6 +8937,35 @@ components:
         * `DIRECTEUR` - Directeur
         * `DELEGUE` - Délégué
         * `ADMIN_PLATEFORME` - Administrateur plateforme
+    ScheduleExamRequest:
+      type: object
+      description: Reject unknown body fields instead of silently dropping them.
+      properties:
+        module_id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        heure_debut:
+          type: string
+          format: time
+        heure_fin:
+          type: string
+          format: time
+        lieu:
+          type: string
+          maxLength: 120
+        reauth_token:
+          type: string
+          writeOnly: true
+          maxLength: 2048
+      required:
+      - date
+      - heure_debut
+      - heure_fin
+      - module_id
+      - reauth_token
     ScopeResponse:
       type: object
       description: Server-derived authorization scope returned by `/me`.
@@ -7612,6 +9127,8 @@ components:
       properties:
         detail:
           type: string
+        must_change_password:
+          type: boolean
       required:
       - detail
     SignalModuleRequest:
@@ -7664,6 +9181,18 @@ components:
         * `ANNULE` - Annulé
         * `REPORTE` - Reporté
         * `PARTIEL` - Partiellement effectué
+    Type94bEnum:
+      enum:
+      - FIN_NORMALE
+      - FIN_ANTICIPEE
+      - REOUVERTURE
+      - REOUVERTURE_AUTO
+      type: string
+      description: |-
+        * `FIN_NORMALE` - Fin normale
+        * `FIN_ANTICIPEE` - Fin anticipée
+        * `REOUVERTURE` - Réouverture manuelle
+        * `REOUVERTURE_AUTO` - Réouverture automatique
     TypeDe0Enum:
       enum:
       - BILAN_HEBDOMADAIRE
@@ -7702,15 +9231,19 @@ components:
           readOnly: true
         role:
           allOf:
-          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/Role193Enum'
           readOnly: true
         mfa_active:
+          type: boolean
+          readOnly: true
+        must_change_password:
           type: boolean
           readOnly: true
       required:
       - email
       - id
       - mfa_active
+      - must_change_password
       - nom
       - role
       - telephone
@@ -7734,7 +9267,7 @@ components:
           readOnly: true
         role:
           allOf:
-          - $ref: '#/components/schemas/RoleEnum'
+          - $ref: '#/components/schemas/Role193Enum'
           readOnly: true
         est_actif:
           type: boolean
@@ -7742,11 +9275,15 @@ components:
         mfa_active:
           type: boolean
           readOnly: true
+        must_change_password:
+          type: boolean
+          readOnly: true
       required:
       - email
       - est_actif
       - id
       - mfa_active
+      - must_change_password
       - nom
       - role
       - telephone

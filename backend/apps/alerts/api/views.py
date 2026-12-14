@@ -20,6 +20,7 @@ from apps.accounts.api.serializers import ErrorEnvelopeSerializer
 from apps.accounts.domain.errors import EntityNotFound, PolicyViolation
 from apps.accounts.models import Utilisateur
 from apps.alerts.api.serializers import (
+    AlertMarkAllReadResponseSerializer,
     AlertQuerySerializer,
     AlertResponseSerializer,
     AlertThresholdRequestSerializer,
@@ -28,7 +29,11 @@ from apps.alerts.api.serializers import (
     PaginatedAlertsResponseSerializer,
 )
 from apps.alerts.api.throttles import ALERTS_THROTTLE_CLASSES
-from apps.alerts.services import lister_alertes, marquer_alerte_lue
+from apps.alerts.services import (
+    lister_alertes,
+    marquer_alerte_lue,
+    marquer_toutes_alertes_lues,
+)
 from apps.alerts.thresholds import get_alert_thresholds, update_alert_thresholds
 
 
@@ -81,6 +86,7 @@ class AlertListView(APIView):
         query = AlertQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         rows = _call(lister_alertes, actor=cast(Utilisateur, request.user))
+        unread_count = rows.filter(lue_le__isnull=True).count()
         paginator = AlertsPagination()
         page = paginator.paginate_queryset(rows, request, view=self)
         if page is None:
@@ -90,6 +96,7 @@ class AlertListView(APIView):
             raise APIException("Alert pagination state is unavailable.")
         payload = {
             "count": page_state.paginator.count,
+            "unread_count": unread_count,
             "next": paginator.get_next_link(),
             "previous": paginator.get_previous_link(),
             "results": page,
@@ -124,6 +131,33 @@ class AlertMarkReadView(APIView):
             alerte_id=alerte_id,
         )
         return Response(AlertResponseSerializer(alert).data, status=status.HTTP_200_OK)
+
+
+class AlertMarkAllReadView(APIView):
+    permission_classes = (HasScopePermission,)
+    throttle_classes = ALERTS_THROTTLE_CLASSES
+    throttle_scope = "alerts_write"
+    required_roles = ALERT_ROLES
+
+    @extend_schema(
+        operation_id="alertes_mark_all_read",
+        request=EmptyRequestSerializer,
+        responses={
+            200: AlertMarkAllReadResponseSerializer,
+            400: ErrorEnvelopeSerializer,
+            401: ErrorEnvelopeSerializer,
+            403: ErrorEnvelopeSerializer,
+            429: ErrorEnvelopeSerializer,
+        },
+    )
+    def patch(self, request: Request) -> Response:
+        serializer = EmptyRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = _call(
+            marquer_toutes_alertes_lues,
+            actor=cast(Utilisateur, request.user),
+        )
+        return Response(AlertMarkAllReadResponseSerializer({"modifiees": updated}).data)
 
 
 class AdminAlertThresholdsView(APIView):

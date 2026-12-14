@@ -7,6 +7,7 @@ import { setSidebarOpen } from "@/store/slices/sidebar-slice";
 import type { NavItem } from "@/types";
 import { LogoMark } from "@/components/ui/logo";
 import { useSession } from "@/components/pedago/session-context";
+import { useAlertsUnread } from "@/components/pedago/alerts-unread-context";
 import { ChevronDown, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,9 +22,10 @@ interface NavLinkProps {
   item: NavItem;
   collapsed: boolean;
   onNavigate: () => void;
+  unreadAlerts: number;
 }
 
-function NavLink({ item, collapsed, onNavigate }: NavLinkProps) {
+function NavLink({ item, collapsed, onNavigate, unreadAlerts }: NavLinkProps) {
   const pathname = usePathname();
   const children = item.children ?? [];
   const hasChildren = children.length > 0;
@@ -33,6 +35,8 @@ function NavLink({ item, collapsed, onNavigate }: NavLinkProps) {
   const open = manualOpen ?? childActive;
   const Icon = item.icon;
   const active = hasChildren ? childActive : isRouteActive(pathname, item.href);
+  const showUnreadBadge = item.href === "/app/alertes" && unreadAlerts > 0;
+  const unreadLabel = unreadAlerts > 99 ? "99+" : String(unreadAlerts);
 
   const itemClass = cn(
     "flex w-full items-center gap-3 rounded-md px-3 py-[7px] text-left text-[13px] font-medium transition-colors duration-150",
@@ -44,10 +48,24 @@ function NavLink({ item, collapsed, onNavigate }: NavLinkProps) {
 
   const content = (
     <>
-      {Icon && <Icon className={cn("h-[16px] w-[16px] shrink-0", active && "text-primary")} />}
+      {Icon && (
+        <span className="relative inline-flex shrink-0">
+          <Icon className={cn("h-[16px] w-[16px]", active && "text-primary")} />
+          {collapsed && showUnreadBadge && (
+            <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none text-white">
+              {unreadLabel}
+            </span>
+          )}
+        </span>
+      )}
       {!collapsed && (
         <>
           <span className="flex-1 truncate">{item.title}</span>
+          {showUnreadBadge && (
+            <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold leading-none text-white">
+              {unreadLabel}
+            </span>
+          )}
           {item.badge && (
             <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-2xs font-semibold text-primary">
               {item.badge}
@@ -121,6 +139,7 @@ function NavLink({ item, collapsed, onNavigate }: NavLinkProps) {
 export function Sidebar() {
   const { isOpen, isCollapsed } = useAppSelector((state) => state.sidebar);
   const { user } = useSession();
+  const { unreadCount } = useAlertsUnread();
   const dispatch = useAppDispatch();
   // Only has a visible effect below lg, where the sidebar is an overlay drawer
   const closeMobile = () => dispatch(setSidebarOpen(false));
@@ -201,6 +220,7 @@ export function Sidebar() {
                       item={item}
                       collapsed={isCollapsed}
                       onNavigate={closeMobile}
+                      unreadAlerts={unreadCount}
                     />
                   ))}
                 </div>
