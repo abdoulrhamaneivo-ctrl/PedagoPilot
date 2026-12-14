@@ -5,6 +5,10 @@ from django.core.exceptions import ImproperlyConfigured
 from config.settings.base import *  # noqa: F403
 
 DEBUG = False
+# Neon pooled URLs use PgBouncer transaction pooling. PostgreSQL server-side
+# cursors cannot survive that transaction boundary, so Django QuerySet.iterator()
+# must use regular cursors in production.
+DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 DEPLOYMENT_SECRET_KEY = os.environ.get("SECRET_KEY", "")
 SECRET_KEY = DEPLOYMENT_SECRET_KEY
 if (
