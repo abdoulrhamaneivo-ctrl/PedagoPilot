@@ -242,15 +242,24 @@ def test_actor_scope_rejects_inactive_and_non_import_roles(monkeypatch) -> None:
     scope = Scope(
         actor_id=UUID(int=401), role=Utilisateur.Role.DIRECTEUR, classe_ids=frozenset({UUID(int=1)})
     )
-    monkeypatch.setattr(services, "build_scope", lambda _actor: scope)
+    admin_scope = Scope(
+        actor_id=UUID(int=402), role=Utilisateur.Role.ADMIN_PLATEFORME, unrestricted=True
+    )
+    monkeypatch.setattr(
+        services,
+        "build_scope",
+        lambda actor: admin_scope if actor.role == Utilisateur.Role.ADMIN_PLATEFORME else scope,
+    )
 
     actor = SimpleNamespace(is_active=True, role=Utilisateur.Role.DIRECTEUR)
     assert _actor_scope(actor) is scope
 
     with pytest.raises(ImportPolicyViolation):
         _actor_scope(SimpleNamespace(is_active=False, role=Utilisateur.Role.DIRECTEUR))
+    admin = SimpleNamespace(is_active=True, role=Utilisateur.Role.ADMIN_PLATEFORME)
+    assert _actor_scope(admin) is admin_scope
     with pytest.raises(ImportPolicyViolation):
-        _actor_scope(SimpleNamespace(is_active=True, role=Utilisateur.Role.ADMIN_PLATEFORME))
+        _actor_scope(SimpleNamespace(is_active=True, role="OBSERVATEUR"))
 
     monkeypatch.setattr(services, "build_scope", lambda _actor: Scope(None, None))
     with pytest.raises(ImportPolicyViolation):
@@ -637,7 +646,7 @@ def test_class_selection_handles_target_conflicts_and_human_resolution(monkeypat
     document.classe_cible_id = class_id
     unknown = ClassIdentification("INCONNU", None, None, blocked_reason="unknown")
     monkeypatch.setattr(services, "identify_class", lambda _header, _candidates: unknown)
-    assert services._class_selection(actor, scope, document, canonical)[1] is None
+    assert services._class_selection(actor, scope, document, canonical)[1] == candidate
 
     document.decisions_humaines_json = {"classe_id": str(class_id)}
     monkeypatch.setattr(services, "get_class", lambda _scope, _class_id: target)
@@ -702,7 +711,7 @@ def test_class_selection_handles_delegate_ambiguity_low_scores_and_inactive_targ
         canonical,
     )
     assert target.pk == class_id
-    assert selected_candidate is None
+    assert selected_candidate == candidate
     assert result is identification
 
     identification = ClassIdentification(
