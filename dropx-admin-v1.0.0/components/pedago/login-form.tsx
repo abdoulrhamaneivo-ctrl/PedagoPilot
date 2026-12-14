@@ -2,11 +2,11 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ApiError, apiRequest, messageForError } from "@/lib/api-client";
+import { ApiError, apiRequest, messageForError, prepareApiSession } from "@/lib/api-client";
 import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 export function LoginForm() {
   const router = useRouter();
@@ -14,6 +14,24 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    const delay = window.setTimeout(() => {
+      if (mounted) setWakingServer(true);
+    }, 2500);
+    void prepareApiSession()
+      .catch(() => undefined)
+      .finally(() => {
+        window.clearTimeout(delay);
+        if (mounted) setWakingServer(false);
+      });
+    return () => {
+      mounted = false;
+      window.clearTimeout(delay);
+    };
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,6 +99,11 @@ export function LoginForm() {
         <Button type="submit" className="w-full" isLoading={busy}>
           Se connecter
         </Button>
+        {wakingServer && (
+          <p className="text-center text-xs text-muted-foreground" role="status">
+            Le serveur se réveille après une période d’inactivité. La première connexion peut prendre environ une minute.
+          </p>
+        )}
       </form>
     </>
   );

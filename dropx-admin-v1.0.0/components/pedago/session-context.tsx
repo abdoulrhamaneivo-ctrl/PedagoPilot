@@ -35,6 +35,7 @@ type SessionContextValue = {
   selectedClass: ClassItem | undefined;
   setSelectedClassId: (id: string) => void;
   loading: boolean;
+  classesLoading: boolean;
   refreshSession: () => Promise<CurrentUser | null>;
   hasDomainAccess: boolean | null;
 };
@@ -51,6 +52,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     hasDomainAccess === true && user && classSnapshot?.userId === user.id
       ? classSnapshot.classes
       : [];
+  const classesLoading = Boolean(user && hasDomainAccess === true && classSnapshot?.userId !== user.id);
 
   const refreshSession = useCallback(async () => {
     try {
@@ -130,6 +132,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     selectedClass: classes.find((item) => item.id === selectedClassId) ?? classes[0],
     setSelectedClassId,
     loading,
+    classesLoading,
     refreshSession,
     hasDomainAccess,
   };
@@ -146,6 +149,12 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   const { user, loading, hasDomainAccess } = useSession();
   const pathname = usePathname();
   const router = useRouter();
+  const [longWait, setLongWait] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const timer = window.setTimeout(() => setLongWait(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
   useEffect(() => {
     if (!loading && !user) router.replace(`/auth/split/login?returnTo=${encodeURIComponent(pathname)}`);
   }, [loading, pathname, router, user]);
@@ -156,9 +165,11 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   }, [loading, pathname, router, user]);
   if (loading || !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background" role="status">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background" role="status">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
-        <span className="sr-only">Vérification de la session…</span>
+        <span className="text-sm text-muted-foreground">
+          {longWait ? "Le serveur se réveille après une période d’inactivité. Patientez quelques instants…" : "Vérification de la session…"}
+        </span>
       </div>
     );
   }

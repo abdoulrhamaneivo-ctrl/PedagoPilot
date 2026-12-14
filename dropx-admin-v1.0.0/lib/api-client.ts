@@ -19,6 +19,7 @@ type ErrorPayload = {
 };
 
 let csrfToken: string | null = null;
+let csrfTokenRequest: Promise<string> | null = null;
 
 export function createUuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -38,18 +39,34 @@ export function createUuid(): string {
 }
 
 async function getCsrfToken(forceRefresh = false): Promise<string> {
-  if (forceRefresh) csrfToken = null;
+  if (forceRefresh) {
+    csrfToken = null;
+    csrfTokenRequest = null;
+  }
   if (csrfToken) return csrfToken;
-  const response = await fetch("/api/v1/auth/csrf/", {
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) throw await toApiError(response);
-  const body = (await response.json()) as { csrf_token?: string };
-  if (!body.csrf_token) throw new Error("Le serveur n’a pas fourni le jeton CSRF.");
-  csrfToken = body.csrf_token;
-  return csrfToken;
+  if (!csrfTokenRequest) {
+    csrfTokenRequest = (async () => {
+      const response = await fetch("/api/v1/auth/csrf/", {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw await toApiError(response);
+      const body = (await response.json()) as { csrf_token?: string };
+      if (!body.csrf_token) throw new Error("Le serveur n’a pas fourni le jeton CSRF.");
+      csrfToken = body.csrf_token;
+      return csrfToken;
+    })().catch((cause: unknown) => {
+      csrfTokenRequest = null;
+      throw cause;
+    });
+  }
+  return csrfTokenRequest;
+}
+
+// Start waking the API while the user enters their credentials on Render Free.
+export async function prepareApiSession(): Promise<void> {
+  await getCsrfToken();
 }
 
 async function sendWithCsrf(url: string, init: RequestInit, headers: Headers): Promise<Response> {
@@ -143,6 +160,7 @@ export async function apiStream(path: string, init: RequestInit): Promise<Respon
 
 export function invalidateCsrfToken() {
   csrfToken = null;
+  csrfTokenRequest = null;
 }
 
 export function messageForError(error: unknown): string {

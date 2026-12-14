@@ -34,7 +34,7 @@ function Metric({ title, value, detail, icon: Icon, accent = "primary" }: { titl
 }
 
 export function DashboardView() {
-  const { user, selectedClass, selectedClassId } = useSession();
+  const { user, selectedClass, selectedClassId, classesLoading } = useSession();
   const [snapshot, setSnapshot] = useState<{ key: string; data: DashboardData | null; error: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const isAdmin = user?.role === "ADMIN_PLATEFORME";
@@ -42,10 +42,10 @@ export function DashboardView() {
   const snapshotIsCurrent = snapshot?.key === requestKey;
   const data = snapshotIsCurrent ? snapshot.data : null;
   const error = snapshotIsCurrent ? snapshot.error : "";
-  const loading = !isAdmin && !snapshotIsCurrent;
+  const loading = !isAdmin && (classesLoading || (Boolean(selectedClassId) && !snapshotIsCurrent));
 
   useEffect(() => {
-    if (isAdmin) return;
+    if (isAdmin || classesLoading || !selectedClassId) return;
     let cancelled = false;
     const query = classQuery(selectedClassId);
     Promise.all([
@@ -60,7 +60,7 @@ export function DashboardView() {
         if (!cancelled) setSnapshot({ key: requestKey, data: null, error: messageForError(cause) });
       });
     return () => { cancelled = true; };
-  }, [isAdmin, requestKey, selectedClassId]);
+  }, [classesLoading, isAdmin, requestKey, selectedClassId]);
 
   if (isAdmin) {
     return (
